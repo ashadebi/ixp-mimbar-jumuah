@@ -26,6 +26,22 @@ from urllib.parse import urlsplit
 import yaml
 import onboarding
 import rrd_manager
+import datetime
+
+def get_graph_time_range(query_string):
+    qs = __import__('urllib.parse').parse.parse_qs(query_string)
+    r = qs.get('range', ['48h'])[0]
+    now = datetime.datetime.now(datetime.timezone.utc)
+    wib = now + datetime.timedelta(hours=7)
+    if r == 'today':
+        st = wib.replace(hour=0, minute=0, second=0, microsecond=0) - datetime.timedelta(hours=7)
+        return str(int(st.timestamp())), "now"
+    elif r == 'yesterday':
+        st = wib.replace(hour=0, minute=0, second=0, microsecond=0) - datetime.timedelta(days=1)
+        st_utc = st - datetime.timedelta(hours=7)
+        ed_utc = st_utc + datetime.timedelta(days=1)
+        return str(int(st_utc.timestamp())), str(int(ed_utc.timestamp()))
+    return "-48h", "now"
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('MIMBAR_DATA', ROOT / 'data')).resolve()
@@ -226,6 +242,8 @@ def init():
         CREATE TABLE IF NOT EXISTS nodes(id INTEGER PRIMARY KEY,location TEXT NOT NULL REFERENCES locations(code),name TEXT NOT NULL,created REAL NOT NULL DEFAULT (strftime('%s','now')));
         CREATE TABLE IF NOT EXISTS switches(id INTEGER PRIMARY KEY,node_id INTEGER REFERENCES nodes(id) ON DELETE CASCADE,name TEXT NOT NULL,ip TEXT NOT NULL,community TEXT NOT NULL,vendor TEXT,model TEXT,sys_name TEXT,sys_descr TEXT,created REAL NOT NULL DEFAULT (strftime('%s','now')));
         CREATE TABLE IF NOT EXISTS ports(id INTEGER PRIMARY KEY,switch_id INTEGER NOT NULL REFERENCES switches(id) ON DELETE CASCADE,member_asn INTEGER NOT NULL,port_number TEXT NOT NULL,type TEXT NOT NULL,status TEXT NOT NULL,bandwidth TEXT NOT NULL,UNIQUE(switch_id,port_number));
+        CREATE TABLE IF NOT EXISTS ipam_addresses(id INTEGER PRIMARY KEY,family INTEGER NOT NULL,address TEXT NOT NULL UNIQUE,prefix TEXT NOT NULL,location TEXT NOT NULL REFERENCES locations(code),member_asn INTEGER,member_name TEXT NOT NULL DEFAULT '',port_id INTEGER REFERENCES ports(id) ON DELETE SET NULL,mac_address TEXT NOT NULL DEFAULT '',source TEXT NOT NULL DEFAULT 'yaml',created REAL NOT NULL DEFAULT (strftime('%s','now')));
+        CREATE INDEX IF NOT EXISTS idx_ipam_port ON ipam_addresses(port_id);
         CREATE TABLE IF NOT EXISTS stats_public_ports(port_id INTEGER PRIMARY KEY REFERENCES ports(id) ON DELETE CASCADE,enabled INTEGER NOT NULL DEFAULT 0,created REAL NOT NULL DEFAULT (strftime('%s','now')));
         CREATE TABLE IF NOT EXISTS stats_public_groups(id INTEGER PRIMARY KEY,name TEXT NOT NULL,mode TEXT NOT NULL DEFAULT 'selected',port_ids TEXT NOT NULL DEFAULT '[]',enabled INTEGER NOT NULL DEFAULT 1,created REAL NOT NULL DEFAULT (strftime('%s','now')));
         PRAGMA optimize;
@@ -568,7 +586,7 @@ def create_node(d):
 
 
 def stats_ports_rows(public_only=False):
-    rows=query("""SELECT p.id AS port_id,p.switch_id,p.member_asn,p.port_number,p.type,p.status,p.bandwidth,p.mac_address,
+    rows=query("""SELECT p.id AS port_id,p.switch_id,p.member_asn,p.port_number,p.type,p.status,p.bandwidth,p.mac_address,p.description,
                          s.name AS switch_name,n.name AS node_name,n.location,COALESCE(sp.enabled,0) AS public_enabled
                   FROM ports p JOIN switches s ON s.id=p.switch_id LEFT JOIN nodes n ON n.id=s.node_id
                   LEFT JOIN stats_public_ports sp ON sp.port_id=p.id
@@ -606,14 +624,14 @@ def get_stats_config(public_only=False):
                         'rrd_available':any(x.get('rrd_available') for x in selected)}
     return {'ports':ports,'groups':groups,'public_url':'https://stats-dev.ji.iix.net.id/'}
 
-def stats_group_graph(group_id):
+def stats_group_graph(group_id, start='-48h', end='now'):
     g=query('SELECT * FROM stats_public_groups WHERE id=? AND enabled=1',(int(group_id),),one=True)
     if not g: raise Problem('Grup agregat tidak ditemukan.',404)
     g=dict(g)
     try:g['port_ids']=json.loads(g.get('port_ids') or '[]')
     except Exception:g['port_ids']=[]
     ports=_stats_group_ports(g,True)
-    try:return rrd_manager.generate_aggregate_graph_png([(x['switch_id'],x['port_id']) for x in ports],title=g['name'])
+    try:return rrd_manager.generate_aggregate_graph_png([(x['switch_id'],x['port_id']) for x in ports], start=start, end=end, title=g['name'])
     except FileNotFoundError: raise Problem('Data RRD agregat belum tersedia.',404)
 
 def save_stats_config(d,actor='system'):
@@ -636,6 +654,90 @@ def save_stats_config(d,actor='system'):
     audit('stats','Pengaturan Stats/Graph diperbarui.',actor)
     return get_stats_config(False)
 
+def sync_ipam_yaml():
+    """Import current YAML allocation into DB. Never overwrite UI-linked port/MAC."""
+    import ipaddress
+    for loc in query('SELECT code,source,clients FROM locations'):
+        try: data=yaml.safe_load(loc['clients']) or {}; clients=data.get('clients',[])
+        except Exception: continue
+        for c in clients:
+            raw=str(c.get('ip','')).strip()
+            try: addr=ipaddress.ip_address(raw)
+            except ValueError: continue
+            family=addr.version; prefix='103.19.76.0/24' if family==4 and addr in ipaddress.ip_network('103.19.76.0/24') else ('2001:7fa:2:50ba::/64' if family==6 else str(addr) + ('/32' if family==4 else '/128'))
+            asn=int(c.get('asn') or 0) or None; name=str(c.get('description','')).strip()
+            row=query('SELECT id,port_id,mac_address,source FROM ipam_addresses WHERE address=? AND location=?',(str(addr),loc['code']),one=True)
+            if row: query('UPDATE ipam_addresses SET family=?,prefix=?,member_asn=?,member_name=? WHERE id=?',(family,prefix,asn,name,row['id']))
+            else: query('INSERT INTO ipam_addresses(family,address,prefix,location,member_asn,member_name,source) VALUES(?,?,?,?,?,?,?)',(family,str(addr),prefix,loc['code'],asn,name,'yaml'))
+
+def list_ipam(family=None):
+    sync_ipam_yaml()
+    if family == 4:
+        import ipaddress
+        net=ipaddress.ip_network('103.19.76.0/24')
+        rows=[]
+        for addr in net:
+            a=str(addr)
+            matches=query("""SELECT i.*,p.port_number,s.name switch_name,n.name node_name
+                             FROM ipam_addresses i LEFT JOIN ports p ON p.id=i.port_id
+                             LEFT JOIN switches s ON s.id=p.switch_id LEFT JOIN nodes n ON n.id=s.node_id
+                             WHERE i.family=4 AND i.address=? ORDER BY i.source='ui' DESC,i.location""",(a,))
+            if matches:
+                # Prefer UI-linked/member row, aggregate duplicate YAML member labels.
+                base=dict(matches[0])
+                names=[]; asns=[]
+                for m in matches:
+                    if m['member_asn'] and m['member_asn'] not in asns: asns.append(m['member_asn'])
+                    if m['member_name'] and m['member_name'] not in names: names.append(m['member_name'])
+                    if not base.get('port_id') and m['port_id']:
+                        base.update(dict(m))
+                base['member_asn'] = asns[0] if asns else base.get('member_asn')
+                base['member_name'] = ' / '.join(names) if names else base.get('member_name','')
+                base['status'] = 'allocated' if asns or base.get('port_id') else 'available'
+                base['source'] = base.get('source') or 'yaml'
+                rows.append(base)
+            else:
+                rows.append({'id':None,'family':4,'address':a,'prefix':'103.19.76.0/24','location':'SUB','member_asn':None,'member_name':'','port_id':None,'mac_address':'','source':'pool','port_number':None,'switch_name':None,'node_name':None,'status':'available'})
+        rows[0]['status']='network'; rows[-1]['status']='broadcast'
+        return rows
+    sql="""SELECT i.*,p.port_number,s.name switch_name,n.name node_name,
+                  CASE WHEN i.member_asn IS NOT NULL OR i.port_id IS NOT NULL THEN 'allocated' ELSE 'available' END status
+           FROM ipam_addresses i LEFT JOIN ports p ON p.id=i.port_id
+           LEFT JOIN switches s ON s.id=p.switch_id LEFT JOIN nodes n ON n.id=s.node_id"""
+    args=()
+    if family in (4,6): sql+=' WHERE i.family=?';args=(family,)
+    return query(sql+' ORDER BY i.family,i.address, i.location',args)
+
+def update_ipam(iid,d):
+    import ipaddress
+    row=query('SELECT * FROM ipam_addresses WHERE id=?',(int(iid),),one=True)
+    if not row: raise Problem('Alamat IP tidak ditemukan.',404)
+    try: addr=ipaddress.ip_address(str(d.get('address',row['address'])).strip())
+    except ValueError: raise Problem('Alamat IP tidak valid.',400)
+    asn=int(d.get('member_asn') or 0) or None; name=str(d.get('member_name',row['member_name'])).strip()[:160]
+    mac=str(d.get('mac_address',row['mac_address'])).strip(); port_id=int(d.get('port_id') or 0) or None
+    if mac and not re.fullmatch(r'(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}',mac): raise Problem('MAC address tidak valid.',400)
+    if port_id and not query('SELECT id FROM ports WHERE id=?',(port_id,),one=True): raise Problem('Port tidak ditemukan.',404)
+    prefix='103.19.76.0/24' if addr.version==4 and addr in ipaddress.ip_network('103.19.76.0/24') else ('2001:7fa:2:50ba::/64' if addr.version==6 else str(addr)+('/32' if addr.version==4 else '/128'))
+    query('UPDATE ipam_addresses SET family=?,address=?,prefix=?,member_asn=?,member_name=?,port_id=?,mac_address=?,source=? WHERE id=?',(addr.version,str(addr),prefix,asn,name,port_id,mac,'ui',int(iid)))
+    if port_id: query('UPDATE ports SET member_asn=?,mac_address=? WHERE id=?',(asn or 0,mac,port_id))
+    audit('ipam','IP '+str(addr)+' diperbarui.')
+    return {'ok':True}
+
+def delete_ipam(iid):
+    row=query('SELECT address,source FROM ipam_addresses WHERE id=?',(int(iid),),one=True)
+    if not row: raise Problem('Alamat IP tidak ditemukan.',404)
+    if row['source']=='yaml': raise Problem('Alokasi dari YAML tidak dapat dihapus dari IPAM. Ubah draft YAML dulu.',409)
+    query('DELETE FROM ipam_addresses WHERE id=?',(int(iid),)); return {'ok':True}
+
+def create_ipam(d):
+    import ipaddress
+    try: addr=ipaddress.ip_address(str(d.get('address','')).strip())
+    except ValueError: raise Problem('Alamat IP tidak valid.',400)
+    loc=str(d.get('location','SUB')).upper(); get_location(loc)
+    iid=query('INSERT INTO ipam_addresses(family,address,prefix,location,member_asn,member_name,port_id,mac_address,source) VALUES(?,?,?,?,?,?,?,?,?)',(addr.version,str(addr),str(d.get('prefix') or (str(addr)+'/32' if addr.version==4 else str(addr)+'/128')),loc,int(d.get('member_asn') or 0) or None,str(d.get('member_name','')).strip()[:160],int(d.get('port_id') or 0) or None,str(d.get('mac_address','')).strip(),'ui'))
+    return {'id':iid}
+
 def list_switches():
     rows=query('''SELECT s.id, s.node_id, s.name, s.ip, s.vendor, s.model, s.sys_name, s.sys_descr, n.location 
                   FROM switches s JOIN nodes n ON s.node_id = n.id ORDER BY n.location, s.name''')
@@ -656,6 +758,30 @@ def create_switch(d):
     audit('switch','Switch '+name+' ditambahkan ke node '+node['name']+'.')
     return {'id':sid}
 
+def update_switch(sid,d):
+    sw=query('SELECT * FROM switches WHERE id=?',(int(sid),),one=True)
+    if not sw: raise Problem('Switch tidak ditemukan.',404)
+    try: node_id=int(d.get('node_id',sw['node_id']))
+    except (ValueError,TypeError): raise Problem('Node tidak valid.',400)
+    if not query('SELECT id FROM nodes WHERE id=?',(node_id,),one=True): raise Problem('Node tidak ditemukan.',400)
+    name=str(d.get('name',sw['name'])).strip()
+    try: ip=str(ipaddress.ip_address(d.get('ip',sw['ip'])))
+    except ValueError: raise Problem('IP switch tidak valid.',400)
+    community=str(d.get('community','')).strip() or sw['community']
+    if not 2<=len(name)<=80 or not 1<=len(community)<=128: raise Problem('Data switch tidak valid.',400)
+    query('UPDATE switches SET node_id=?,name=?,ip=?,community=? WHERE id=?',(node_id,name,ip,community,int(sid)))
+    audit('switch','Switch '+sw['name']+' diperbarui.')
+    return {'ok':True}
+
+def delete_switch(sid):
+    sw=query('SELECT * FROM switches WHERE id=?',(int(sid),),one=True)
+    if not sw: raise Problem('Switch tidak ditemukan.',404)
+    if query('SELECT COUNT(*) c FROM ports WHERE switch_id=?',(int(sid),),one=True)['c']:
+        raise Problem('Switch masih memiliki port. Hapus atau pindahkan port dahulu.',409)
+    query('DELETE FROM switches WHERE id=?',(int(sid),))
+    audit('switch','Switch '+sw['name']+' dihapus.')
+    return {'ok':True}
+
 def create_port(d):
     sw=query('SELECT id FROM switches WHERE id=?',(int(d.get('switch_id')),),one=True)
     if not sw: raise Problem('Switch tidak ditemukan.',404)
@@ -664,7 +790,7 @@ def create_port(d):
     vals=[str(d.get(k,'')).strip() for k in ('port_number','type','status','bandwidth')]
     if any(not v or len(v)>80 for v in vals): raise Problem('Data port tidak valid.')
     mac = str(d.get('mac_address', '')).strip()
-    pid=query('INSERT INTO ports(switch_id,member_asn,port_number,type,status,bandwidth,mac_address) VALUES(?,?,?,?,?,?,?)',(sw['id'],asn,*vals,mac))
+    pid=query('INSERT INTO ports(switch_id,member_asn,port_number,type,status,bandwidth,mac_address,description) VALUES(?,?,?,?,?,?,?,?)',(sw['id'],asn,*vals,mac,''))
     return {'id':pid, 'mac_address': mac}
 
 def assign_peer_port(asn, d):
@@ -678,41 +804,86 @@ def assign_peer_port(asn, d):
     if status not in ('up','down'): raise Problem('Status port tidak valid.')
     mac=str(d.get('mac_address','')).strip()
     if mac and not re.fullmatch(r'(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}',mac): raise Problem('MAC address tidak valid.')
-
-    existing=query('SELECT id,type FROM ports WHERE switch_id=? AND port_number=?',(sw['id'],port_number),one=True)
-    if existing:
-        query('UPDATE ports SET member_asn=?,status=?,bandwidth=?,mac_address=? WHERE id=?',(asn,status,bandwidth,mac,existing['id']))
-        pid=existing['id']; physical_type=existing['type']
-    else:
-        existing_assign=query('SELECT id FROM ports WHERE member_asn=?',(asn,),one=True)
-        if existing_assign:
-            query('UPDATE ports SET switch_id=?,port_number=?,status=?,bandwidth=?,mac_address=? WHERE id=?',(sw['id'],port_number,status,bandwidth,mac,existing_assign['id']))
-            pid=existing_assign['id']; physical_type='Belum terdeteksi'
+    # Port fisik yang sudah ditemukan SNMP disimpan dengan member_asn=0.
+    # Assign harus MEMAKAI baris itu (UPDATE), bukan INSERT baru, agar tidak
+    # menabrak UNIQUE(switch_id,port_number) dan agar tipe SNMP tetap terjaga.
+    target=query('SELECT id,type,member_asn,description FROM ports WHERE switch_id=? AND port_number=?',(sw['id'],port_number),one=True)
+    if target and target['member_asn'] and int(target['member_asn']) not in (0,asn):
+        raise Problem('Port %s sudah dipakai AS%s.'%(port_number,target['member_asn']),409)
+    previous=query('SELECT id,switch_id,port_number,type FROM ports WHERE member_asn=?',(asn,),one=True)
+    if previous and (not target or previous['id']!=target['id']):
+        # Lepas port lama: kalau hasil SNMP discovery, kembalikan ke pool.
+        if str(previous['type'] or '').startswith('SNMP'):
+            query("UPDATE ports SET member_asn=0,status='unassigned',bandwidth='',mac_address='' WHERE id=?",(previous['id'],))
         else:
-            physical_type='Belum terdeteksi'
-            pid=query('INSERT INTO ports(switch_id,member_asn,port_number,type,status,bandwidth,mac_address) VALUES(?,?,?,?,?,?,?)',(sw['id'],asn,port_number,physical_type,status,bandwidth,mac))
+            query('DELETE FROM ports WHERE id=?',(previous['id'],))
+    if target:
+        physical_type=target['type'] or 'Belum terdeteksi'
+        query('UPDATE ports SET member_asn=?,status=?,bandwidth=?,mac_address=? WHERE id=?',(asn,status,bandwidth,mac,target['id']))
+        pid=target['id']
+    else:
+        physical_type='Belum terdeteksi'
+        pid=query('INSERT INTO ports(switch_id,member_asn,port_number,type,status,bandwidth,mac_address,description) VALUES(?,?,?,?,?,?,?,?)',(sw['id'],asn,port_number,physical_type,status,bandwidth,mac,''))
+    query('UPDATE ipam_addresses SET port_id=?,mac_address=? WHERE member_asn=?',(pid,mac,asn))
+    audit('ports','Port '+port_number+' ditetapkan ke AS'+str(asn)+'.')
     return {'id':pid,'port_number':port_number,'physical_type':physical_type,'bandwidth':bandwidth}
 
 def infer_vendor_model(text):
     low=text.lower(); vendor=''; model=''
-    for name in ['Juniper','Cisco','MikroTik','Huawei','Arista','HPE','Dell']:
-        if name.lower() in low: vendor=name; break
-    m=re.search(r'\b(EX\d+[\w-]*|QFX\d+[\w-]*|Nexus\s*\d+|CCR\d+[\w-]*|CRS\d+[\w-]*|S\d{4,5}[\w-]*)\b',text,re.I)
+    if 'extreme slx' in low or 'slx operating system' in low: vendor='Extreme Networks'
+    elif 'edgecore' in low or 'ecs' in low: vendor='Edgecore'
+    elif 'huawei' in low or 'vrp' in low: vendor='Huawei'
+    else:
+        for name in ['Juniper','Cisco','MikroTik','Arista','HPE','Dell']:
+            if name.lower() in low: vendor=name; break
+    m=re.search(r'\b(EX\d+[\w-]*|QFX\d+[\w-]*|SLX\d+[\w-]*|ECS\d+[\w-]*|CE\d+[\w-]*|Nexus\s*\d+|CCR\d+[\w-]*|CRS\d+[\w-]*|S\d{4,5}[\w-]*)\b',text,re.I)
     if m: model=m.group(1)
     return vendor,model
+
+def parse_snmp_value(line):
+    v=line.split('=',1)[-1].strip()
+    if ':' in v: v=v.split(':',1)[1].strip()
+    return v.strip().strip(chr(34))
 
 def discover_switch(sid):
     sw=query('SELECT * FROM switches WHERE id=?',(sid,),one=True)
     if not sw: raise Problem('Switch tidak ditemukan.',404)
-    # Community passed through env, not argv/logs.
-    env={**os.environ,'SNMP_COMMUNITY':sw['community']}
-    out=run(['sh','-c','snmpget -v2c -c "$SNMP_COMMUNITY" "$1" sysDescr.0 sysName.0','snmp-discover',sw['ip']],timeout=15,env=env)
+    out=run(["snmpget","-v2c","-c",sw["community"],"-t","3","-r","1",sw["ip"],".1.3.6.1.2.1.1.1.0",".1.3.6.1.2.1.1.5.0"],timeout=15)
     vendor,model=infer_vendor_model(out)
-    sysname='';
-    m=re.search(r'sysName\.0\s*=\s*(?:STRING:\s*)?(.+)',out)
-    if m: sysname=m.group(1).strip()
+    sysname=''
+    for line in out.splitlines():
+        if '.3.6.1.2.1.1.5.0' in line or 'sysName.0' in line:
+            sysname=parse_snmp_value(line)
+    port_count=0
+    walk=''
+    walk_alias=''
+    try:
+        walk=run(["snmpwalk","-v2c","-c",sw["community"],"-t","3","-r","1",sw["ip"],".1.3.6.1.2.1.31.1.1.1.1"],timeout=30)
+        walk_alias=run(["snmpwalk","-v2c","-c",sw["community"],"-t","3","-r","1",sw["ip"],".1.3.6.1.2.1.31.1.1.1.18"],timeout=30)
+    except Problem:
+        pass
+    aliases={}
+    for line in walk_alias.splitlines():
+        m=re.search(r'(?:iso\.3|1)\.6\.1\.2\.1\.31\.1\.1\.1\.18\.(\d+)\s*=\s*(.+)$',line)
+        if m: aliases[int(m.group(1))]=parse_snmp_value(line)
+    seen=[]
+    for line in walk.splitlines():
+        m=re.search(r'(?:iso\.3|1)\.6\.1\.2\.1\.31\.1\.1\.1\.1\.(\d+)\s*=\s*(.+)$',line)
+        if not m: continue
+        ifindex=int(m.group(1)); name=parse_snmp_value(line)
+        if not name or len(name)>80: continue
+        low=name.lower()
+        if any(x in low for x in ['null','lo','loopback','vlan','irb','me0','em0','mgmt','stack','control']): continue
+        seen.append((ifindex,name))
+        desc=aliases.get(ifindex,'')[:80]
+        existing=query('SELECT id FROM ports WHERE switch_id=? AND port_number=?',(sid,name),one=True)
+        if not existing:
+            query('INSERT INTO ports(switch_id,member_asn,port_number,type,status,bandwidth,mac_address,description) VALUES(?,?,?,?,?,?,?,?)',(sid,0,name,'SNMP ifName','unassigned','','',desc))
+            port_count+=1
+        else:
+            query('UPDATE ports SET description=? WHERE id=?',(desc,existing['id']))
     query('UPDATE switches SET vendor=?,model=?,sys_name=?,sys_descr=? WHERE id=?',(vendor,model,sysname,out[:2000],sid))
-    return {'id':sid,'vendor':vendor,'model':model,'sys_name':sysname,'sys_descr':out[:2000]}
+    return {'id':sid,'vendor':vendor,'model':model,'sys_name':sysname,'sys_descr':out[:2000],'ports_discovered':port_count,'ports_seen':len(seen)}
 
 def run(args, timeout=30, **kw):
     try:
@@ -945,14 +1116,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self.response(p.read_bytes(),ctype=mimetypes.guess_type(str(p))[0]+'; charset=utf-8')
             if method=='GET' and path=='/api/public/stats':return self.response(get_stats_config(True))
             match=re.fullmatch(r'/api/public/stats/groups/(\d+)/graph',path)
-            if method=='GET' and match:return self.response(stats_group_graph(int(match[1])),ctype='image/png')
+            if method=='GET' and match:
+                start, end = get_graph_time_range(urlsplit(self.path).query)
+                return self.response(stats_group_graph(int(match[1]), start=start, end=end),ctype='image/png')
             match=re.fullmatch(r'/api/public/stats/ports/(\d+)/(data|graph)',path)
             if match:
                 pid=int(match[1]); kind=match[2]
-                row=query('SELECT p.switch_id FROM ports p JOIN stats_public_ports sp ON sp.port_id=p.id AND sp.enabled=1 WHERE p.id=?',(pid,),one=True)
+                row=query('''SELECT p.switch_id,p.member_asn,p.port_number,p.description,s.name switch_name,COALESCE(i.member_name,m.name,'') member_name FROM ports p JOIN switches s ON s.id=p.switch_id JOIN stats_public_ports sp ON sp.port_id=p.id AND sp.enabled=1 LEFT JOIN ipam_addresses i ON i.port_id=p.id LEFT JOIN iixji_members m ON m.asn=p.member_asn WHERE p.id=?''',(pid,),one=True)
                 if not row: raise Problem('Port tidak dipublikasikan.',404)
                 if kind=='data': return self.response(rrd_manager.fetch_rrd_data(row['switch_id'],pid))
-                return self.response(rrd_manager.generate_graph_png(row['switch_id'],pid),ctype='image/png')
+                title=(f"AS{row['member_asn']} {row['member_name']} — {row['switch_name']} {row['port_number']}" if row['member_asn'] else f"Utilisasi Port {row['switch_name']} {row['port_number']} {row['description'] or ''}").strip()
+                start, end = get_graph_time_range(urlsplit(self.path).query)
+                return self.response(rrd_manager.generate_graph_png(row['switch_id'],pid,start=start,end=end,title=title),ctype='image/png')
             if method=='GET' and path=='/api/session':
                 s=self.session(False);u=query('SELECT 1 FROM users LIMIT 1',one=True)
                 return self.response({'setup':not bool(u),'user':s['name'] if s else None,'role':s['role'] if s else None,'csrf':s['csrf'] if s else None})
@@ -975,6 +1150,7 @@ class Handler(BaseHTTPRequestHandler):
                 if path=='/api/state':return self.response(summary())
                 if path=='/api/members':return self.response(onboarding.listing(connect))
                 if path=='/api/nodes':return self.response(list_nodes())
+                if path=='/api/ipam':return self.response(list_ipam(int(__import__('urllib.parse',fromlist=['parse_qs']).parse_qs(urlsplit(self.path).query).get('family',['0'])[0]) or None))
                 if path=='/api/switches':return self.response(list_switches())
                 if path=='/api/stats/config':return self.response(get_stats_config(False))
                 match=re.fullmatch(r'/api/switches/(\d+)/ports/(\d+)/(data|graph)',path)
@@ -983,7 +1159,10 @@ class Handler(BaseHTTPRequestHandler):
                     port=query('SELECT 1 FROM ports WHERE id=? AND switch_id=?',(pid,sid),one=True)
                     if not port: raise Problem('Port tidak ditemukan.',404)
                     if kind=='data': return self.response(rrd_manager.fetch_rrd_data(sid,pid))
-                    return self.response(rrd_manager.generate_graph_png(sid,pid),ctype='image/png')
+                    row=query('''SELECT p.member_asn,p.port_number,p.description,s.name switch_name,COALESCE(i.member_name,m.name,'') member_name FROM ports p JOIN switches s ON s.id=p.switch_id LEFT JOIN ipam_addresses i ON i.port_id=p.id LEFT JOIN iixji_members m ON m.asn=p.member_asn WHERE p.id=? AND p.switch_id=?''',(pid,sid),one=True)
+                    title=(f"AS{row['member_asn']} {row['member_name']} — {row['switch_name']} {row['port_number']}" if row['member_asn'] else f"Utilisasi Port {row['switch_name']} {row['port_number']} {row['description'] or ''}").strip()
+                    start, end = get_graph_time_range(urlsplit(self.path).query)
+                    return self.response(rrd_manager.generate_graph_png(sid,pid,start=start,end=end,title=title),ctype='image/png')
                 if path.startswith('/api/syslog'): return syslog_proxy(self, path)
                 if path=='/api/iixji-members':return self.response(list_iixji_members())
                 if path=='/api/ixf.json':return self.response(ixf_export())
@@ -1014,7 +1193,14 @@ class Handler(BaseHTTPRequestHandler):
             match=re.fullmatch(r'/api/member-applications/([a-f0-9]{10})/verify-pairing',path)
             if method=='POST' and match:return self.response(verify_pairing(match[1],actor))
             if method=='POST' and path=='/api/nodes':return self.response(create_node(d),201)
+            match=re.fullmatch(r'/api/ipam/(\d+)',path)
+            if method=='POST' and path=='/api/ipam':return self.response(create_ipam(d),201)
+            if method=='PUT' and match:return self.response(update_ipam(int(match[1]),d))
+            if method=='DELETE' and match:return self.response(delete_ipam(int(match[1])))
             if method=='POST' and path=='/api/switches':return self.response(create_switch(d),201)
+            match=re.fullmatch(r'/api/switches/(\d+)',path)
+            if method=='PUT' and match:return self.response(update_switch(int(match[1]),d))
+            if method=='DELETE' and match:return self.response(delete_switch(int(match[1])))
             if method=='POST' and path=='/api/ports':return self.response(create_port(d),201)
             if method=='POST' and path=='/api/stats/config':return self.response(save_stats_config(d,actor))
             if method=='POST' and path=='/api/iixji-members':return self.response(create_iixji_member(d),201)
