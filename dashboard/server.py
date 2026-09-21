@@ -816,7 +816,7 @@ def assign_peer_port(asn, d):
     # Assign harus MEMAKAI baris itu (UPDATE), bukan INSERT baru, agar tidak
     # menabrak UNIQUE(switch_id,port_number) dan agar tipe SNMP tetap terjaga.
     target=query('SELECT id,type,member_asn,description,bandwidth FROM ports WHERE switch_id=? AND port_number=?',(sw['id'],port_number),one=True)
-    if target and str(target['bandwidth'] or '').strip(): bandwidth=str(target['bandwidth']).strip()
+    # Keep the explicitly selected service capacity; do not overwrite it with cached port data.
     if target and target['member_asn'] and int(target['member_asn']) not in (0,asn):
         raise Problem('Port %s sudah dipakai AS%s.'%(port_number,target['member_asn']),409)
     previous=query('SELECT id,switch_id,port_number,type FROM ports WHERE member_asn=?',(asn,),one=True)
@@ -866,6 +866,7 @@ def discover_switch(sid):
     port_count=0
     walk=''
     walk_alias=''
+    walk_speed=''
     try:
         walk=run(["snmpwalk","-v2c","-c",sw["community"],"-t","3","-r","1",sw["ip"],".1.3.6.1.2.1.31.1.1.1.1"],timeout=30)
         walk_alias=run(["snmpwalk","-v2c","-c",sw["community"],"-t","3","-r","1",sw["ip"],".1.3.6.1.2.1.31.1.1.1.18"],timeout=30)

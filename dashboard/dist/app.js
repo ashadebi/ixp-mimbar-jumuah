@@ -134,8 +134,17 @@ async function assignConnection(asn){
     manualInput.value = '';
     window.updatePortDetails(sel);
   };
+  const normalizePortBandwidth = function(raw, portName='') {
+    const text=String(raw||'').trim();
+    if(/^(1|10|40|100)G$/i.test(text))return text.toUpperCase();
+    const mbpsMatch=text.match(/([0-9]+(?:\.[0-9]+)?)\s*Mbps/i);
+    const mbps=mbpsMatch?Number(mbpsMatch[1]):0;
+    if(mbps>0)return mbps%1000===0?(mbps/1000)+'G':mbps+' Mbps';
+    return '';
+  };
   window.updatePortDetails = function(sel) {
     const manualInput = document.getElementById('f-port-manual');
+    document.querySelector('#modal [name=bandwidth]').value='';
     if (sel.value === '__manual__') {
       manualInput.style.display = 'block';
       manualInput.focus();
@@ -150,11 +159,10 @@ async function assignConnection(asn){
       const t = opt.getAttribute('data-type');
       document.getElementById('f-typedisp').textContent = t || 'Belum terdeteksi';
       document.getElementById('f-typehint').textContent = (t && t !== 'Belum terdeteksi') ? 'Terdeteksi via SNMP.' : 'Data interface SNMP belum tersedia.';
-      const bw = opt.getAttribute('data-bw');
-      if(bw) {
-        const bwField = document.querySelector('#modal [name=bandwidth]');
-        if(bwField) bwField.value = bw;
-      }
+      const bw = normalizePortBandwidth(opt.getAttribute('data-bw'), opt.value);
+      const bwField = document.querySelector('#modal [name=bandwidth]');
+      if(bwField){for(const o of [...bwField.options])if(o.dataset.snmp)o.remove();if(bw && ![...bwField.options].some(o=>o.value===bw)){const o=new Option(bw,bw);o.dataset.snmp='1';bwField.add(o);}bwField.value=bw;}
+      document.getElementById('bandwidth-hint').textContent=bw?'Kapasitas port tersedia; pilihan dapat diubah.':'SNMP belum menyediakan kapasitas. Pilih manual.';
     } else {
       document.getElementById('f-typedisp').textContent = 'Belum terdeteksi';
       document.getElementById('f-typehint').textContent = 'Pilih port untuk melihat tipe.';
@@ -185,7 +193,7 @@ async function assignConnection(asn){
            <option value="down">down</option>
          </select>
        </div>
-       ${field('Kapasitas layanan / Bandwidth', 'bandwidth', 'mis. 1G', '1G')}
+       <div><label class="label" for="f-bandwidth">Kapasitas layanan / Bandwidth</label><select class="field" id="f-bandwidth" name="bandwidth" required><option value="">Pilih kapasitas</option><option value="1G">1G</option><option value="10G">10G</option><option value="40G">40G</option><option value="100G">100G</option></select><small id="bandwidth-hint">Jika SNMP tidak tersedia, pilih kapasitas manual.</small></div>
        ${field('MAC Address', 'mac_address', 'e.g. 00:11:22:33:44:55')}
      </div>`,
     async d => {
@@ -326,4 +334,5 @@ async function statsPage(){
   
   return html;
 }
+function startPolling(){clearInterval(poll);poll=setInterval(async()=>{if(!session||(view!=='members'&&!state.jobs.some(j=>['generating','validating','deploying'].includes(j.status))))return;try{await refresh();if(view==='deploy'||view==='activity'||view==='members')render()}catch{}},2500)}
 try{session=await api('/session');if(session.user){await refresh();shell();startPolling()}else login(session.setup)}catch(e){$('#app').innerHTML=empty('Dashboard belum dapat dimuat',esc(e.message),'alert')}
