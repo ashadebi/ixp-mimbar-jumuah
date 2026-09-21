@@ -110,7 +110,7 @@ async function rollbackDeploymentVersion(id){const m=state.machines.find(m=>m.id
 
 async function previewJob(id){const j=await api('/jobs/'+id);const dialog=$('#modal');dialog.innerHTML=`<div class="dialog-head"><h2>Build ${j.id.slice(0,8)}</h2><button class="iconbtn" data-action="close-modal" aria-label="Tutup">${I('close')}</button></div><div class="card-body"><p class="help">${statusBadge(j.status)} · BIRD 2.19.2</p><pre class="code">${esc(j.config||j.log||'Konfigurasi belum tersedia.')}</pre></div>`;dialog.showModal()}
 async function download(id){const j=await api('/jobs/'+id);if(!j.config)throw Error('Build belum menghasilkan konfigurasi.');const url=URL.createObjectURL(new Blob([j.config],{type:'text/plain'}));const a=document.createElement('a');a.href=url;a.download=`bird-${j.location}-${j.machine}-${j.id.slice(0,8)}.conf`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function bindContent(){const sf=$('#syslog-source');if(sf)sf.onchange=e=>{syslogSource=e.target.value;syslogPageNumber=1;render()};const qs=$('#peer-search');if(qs)qs.oninput=e=>{const pos=e.target.selectionStart;search=e.target.value;page=1;render();$('#peer-search').focus();$('#peer-search').setSelectionRange(pos,pos)};if($('#peer-family'))$('#peer-family').onchange=e=>{family=e.target.value;page=1;render()};if($('#peer-location'))$('#peer-location').onchange=async e=>{selectedLocation=e.target.value;detail=await api('/locations/'+selectedLocation);page=1;render()};if($('#editor-file'))$('#editor-file').onchange=async e=>{detail[editorFile]=$('#yaml-editor').value;editorFile=e.target.value;if(editorFile.endsWith('.j2') && typeof detail[editorFile] === 'undefined'){try{const r=await api('/locations/'+selectedLocation+'/templates/'+editorFile);detail[editorFile]=r.content;}catch(err){toast(err.message);}}render()};if($('#deploy-machine'))$('#deploy-machine').onchange=async e=>{selectedMachine=e.target.value;selectedJob=null;deployVersions=await api('/machines/'+selectedMachine+'/deployments');render()}}
+function bindContent(){const sf=$('#syslog-source');if(sf)sf.onchange=e=>{syslogSource=e.target.value;syslogPageNumber=1;render()};const qs=$('#peer-search');if(qs)qs.oninput=e=>{const pos=e.target.selectionStart;search=e.target.value;page=1;render();$('#peer-search').focus();$('#peer-search').setSelectionRange(pos,pos)};if($('#peer-family'))$('#peer-family').onchange=e=>{family=e.target.value;page=1;render()};if($('#peer-location'))$('#peer-location').onchange=async e=>{selectedLocation=e.target.value;detail=await api('/locations/'+selectedLocation);page=1;render()};if($('#editor-file'))$('#editor-file').onchange=async e=>{detail[editorFile]=$('#yaml-editor').value;editorFile=e.target.value;if(editorFile.endsWith('.j2') && typeof detail[editorFile] === 'undefined'){try{const r=await api('/locations/'+selectedLocation+'/templates/'+editorFile);detail[editorFile]=r.content;}catch(err){toast(err.message);}}render()};if($('#deploy-machine'))$('#deploy-machine').onchange=async e=>{selectedMachine=e.target.value;selectedJob=null;deployVersions=await api('/machines/'+selectedMachine+'/deployments');render()};if($('#stats-switch-filter'))$('#stats-switch-filter').onchange=e=>{selectedStatsSwitch=e.target.value;render()}}
 async function action(a){if(a==='logout'){await api('/logout','POST',{});session=null;clearInterval(poll);login(false)}else if(a==='menu')$('.sidebar').classList.toggle('open');else if(a==='close-modal')$('#modal').close();else if(a==='refresh'){await refresh();if(view==='location'||view==='peers'){detail=await api('/locations/'+selectedLocation);try{detail.templates=await api('/locations/'+selectedLocation+'/templates')}catch(e){}}render();toast('Data dimuat ulang.')}else if(a==='add-location')addLocation();else if(a==='add-machine')addMachine();else if(a==='edit-policy')editPolicy();else if(a==='add-peer')addPeer();else if(a==='add-switch')addSwitch();else if(a==='add-node')addNode();else if(a==='add-iixji')addIixjiMember();else if(a==='add-manual-ipam')addManualIpam();else if(a==='edit-machine')editMachine();else if(a==='deploy'){if(selectedMachine)deployVersions=await api('/machines/'+selectedMachine+'/deployments');await navigate('deploy');}else if(a==='syslog-prev'){syslogPageNumber=Math.max(1,syslogPageNumber-1);render()}else if(a==='syslog-next'){syslogPageNumber++;render()}else if(a==='prev-page'){page=Math.max(1,page-1);render()}else if(a==='next-page'){page++;render()}else if(a==='save-config'){detail[editorFile]=$('#yaml-editor').value;if(editorFile.endsWith('.j2')){await api('/locations/'+selectedLocation+'/templates/'+editorFile,'PUT',{content:detail[editorFile]});toast('Template disimpan.');}else{await api('/locations/'+selectedLocation,'PUT',{general:detail.general,clients:detail.clients,revision:detail.revision});detail=await api('/locations/'+selectedLocation);try{detail.templates=await api('/locations/'+selectedLocation+'/templates')}catch(e){};await refresh();toast('Draft disimpan. Buat build baru untuk menerapkan perubahan.')}render();}else if(a==='check-ssh'){toast('Memeriksa koneksi SSH…');const r=await api('/machines/'+selectedMachine+'/check','POST',{});await refresh();render();toast(r.output.slice(0,150))}else if(a==='build'){const r=await api('/machines/'+selectedMachine+'/build','POST',{});selectedJob=r.id;await refresh();render();toast('Build masuk antrean.')}else if(a==='validate'){await api('/jobs/'+currentJob().id+'/validate','POST',{});await refresh();render()}else if(a==='deploy-confirm'){const m=state.machines.find(m=>m.id===selectedMachine),j=currentJob();showDialog('Tinjau deployment',`<div class="notice">${I('alert')}<span>Konfigurasi aktif <b>${esc(m.name)}</b> (${esc(m.host)}) akan diganti. Agent memvalidasi ulang, membuat backup, lalu menjalankan reload BIRD.</span></div><p class="help">Build ${j.id.slice(0,8)} · SHA-256 ${j.sha256.slice(0,16)}…<br>Perubahan dapat memicu restart sesi BGP yang terdampak.</p>${field('Ketik nama mesin: '+m.name,'confirmation')}`,async d=>{await api('/jobs/'+j.id+'/deploy','POST',d);toast('Deployment dimulai. Pantau hasil pada log build.')});$('#modal button[type="submit"]').textContent='Terapkan konfigurasi'}}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.disabled||(b.type==='submit'&&b.form))return;try{if(b.dataset.member)await reviewMember(b.dataset.member);else if(b.dataset.view)await navigate(b.dataset.view);else if(b.dataset.location)await openLocation(b.dataset.location,b.dataset.config==='true');else if(b.dataset.machine){selectedMachine=b.dataset.machine;selectedJob=null;await navigate('deploy')}else if(b.dataset.tab){locationTab=b.dataset.tab;render()}else if(b.dataset.removePeer)removePeer(b.dataset.removePeer);else if(b.dataset.assignPeer)await assignConnection(b.dataset.assignPeer);else if(b.dataset.jobPreview)await previewJob(b.dataset.jobPreview);else if(b.dataset.jobDownload)await download(b.dataset.jobDownload);else if(b.dataset.versionDetail)await showDeploymentVersion(b.dataset.versionDetail);else if(b.dataset.versionRollback)await rollbackDeploymentVersion(b.dataset.versionRollback);else if(b.dataset.portGraph)await showPortGraph(b.dataset.portGraph);else if(b.dataset.addPort)await addPort(Number(b.dataset.addPort));else if(b.dataset.deleteNode)await deleteNode(Number(b.dataset.deleteNode));else if(b.dataset.managePorts)await managePorts(Number(b.dataset.managePorts));else if(b.dataset.editIixji)await editIixjiMember(b.dataset.editIixji);else if(b.dataset.delIixji)await delIixjiMember(b.dataset.delIixji);else if(b.dataset.discoverSwitch)await discoverSwitch(Number(b.dataset.discoverSwitch));else if(b.dataset.selectJob){selectedJob=b.dataset.selectJob;render()}else if(b.dataset.action){b.disabled=true;await action(b.dataset.action)}}catch(err){toast(err.message)}finally{if(b.isConnected)b.disabled=false}});
 
@@ -252,35 +252,50 @@ async function ipamPage(family=4,page=1,term=''){
   }));
 }
 
+let selectedStatsSwitch='__all__';
 async function statsPage(){
   const cfg = await api('/stats/config');
-  let html = heading('Stats & Grafik', 'Pilih grafik port switch untuk dipublikasikan ke container publik (Port 8991).');
-  
-  html += `<div class="card"><div class="row"><h3>Daftar Port Publik</h3><a href="${cfg.public_url}" target="_blank" class="btn small">Buka Halaman Publik</a></div>
-  <table class="table"><thead><tr><th>Pilih</th><th>Switch</th><th>Port</th><th>Bandwidth</th><th>Member AS</th><th>Tersedia</th></tr></thead><tbody>`;
-  
+  let html = heading('Stats & Grafik', 'Pilih switch untuk memuat port lebih cepat, atau pilih Agregat untuk grup gabungan.');
+
   const groupedPorts = cfg.ports.reduce((acc, p) => {
     acc[p.switch_name] = acc[p.switch_name] || [];
     acc[p.switch_name].push(p);
     return acc;
   }, {});
+  const switchNames = Object.keys(groupedPorts);
+  if(!switchNames.includes(selectedStatsSwitch) && selectedStatsSwitch!=='__aggregate__') selectedStatsSwitch='__all__';
 
-  for (const [switchName, ports] of Object.entries(groupedPorts)) {
-    const nodeName = ports[0].node_name;
-    html += `<tr><td colspan="6" style="background:#f9f9f9; padding-top:10px;"><b>Switch: ${esc(switchName)} (${esc(nodeName)})</b></td></tr>`;
-    ports.forEach(p => {
-      html += `<tr>
-        <td><input type="checkbox" class="stat-port-cb" data-id="${p.port_id}" ${p.public_enabled ? 'checked' : ''}></td>
-        <td>${esc(p.node_name)} - ${esc(p.switch_name)}</td>
-        <td>${esc(p.port_number)}</td>
-        <td>${esc(p.bandwidth)}</td>
-        <td>AS${p.member_asn}</td>
-        <td>${p.rrd_available ? '<span class="badge success">Ya</span>' : '<span class="badge warning">Tdk</span>'}</td>
-      </tr>`;
-    });
+  html += `<div class="card"><div class="row"><h3>Daftar Port Publik</h3><a href="${cfg.public_url}" target="_blank" class="btn small">Buka Halaman Publik</a></div>
+  <div class="row"><label class="label" for="stats-switch-filter">Host Switch</label>
+  <select class="field" id="stats-switch-filter">
+    <option value="__all__" ${selectedStatsSwitch==='__all__'?'selected':''}>Semua switch</option>
+    ${switchNames.map(n=>`<option value="${esc(n)}" ${selectedStatsSwitch===n?'selected':''}>${esc(n)}</option>`).join('')}
+    <option value="__aggregate__" ${selectedStatsSwitch==='__aggregate__'?'selected':''}>Agregat</option>
+  </select></div>`;
+
+  if(selectedStatsSwitch==='__aggregate__'){
+    html += `</div>`;
+  } else {
+    const visibleSwitchNames = selectedStatsSwitch==='__all__' ? switchNames : [selectedStatsSwitch];
+    html += `<table class="table"><thead><tr><th>Pilih</th><th>Switch</th><th>Port</th><th>Bandwidth</th><th>Member AS</th><th>Tersedia</th></tr></thead><tbody>`;
+    for (const switchName of visibleSwitchNames) {
+      const visiblePorts = groupedPorts[switchName] || [];
+      const nodeName = visiblePorts[0]?.node_name || '';
+      html += `<tr><td colspan="6" style="background:#f9f9f9; padding-top:10px;"><b>Switch: ${esc(switchName)} (${esc(nodeName)})</b></td></tr>`;
+      visiblePorts.forEach(p => {
+        html += `<tr>
+          <td><input type="checkbox" class="stat-port-cb" data-id="${p.port_id}" ${p.public_enabled ? 'checked' : ''}></td>
+          <td>${esc(p.node_name)} - ${esc(p.switch_name)}</td>
+          <td>${esc(p.port_number)}</td>
+          <td>${esc(p.bandwidth)}</td>
+          <td>AS${p.member_asn}</td>
+          <td>${p.rrd_available ? '<span class="badge success">Ya</span>' : '<span class="badge warning">Tdk</span>'}</td>
+        </tr>`;
+      });
+    }
+    html += `</tbody></table></div>`;
   }
-  
-  html += `</tbody></table></div>`;
+
   
   html += `<div class="card"><h3>Grup Agregat (Tampil di Publik)</h3>
   <div id="stats-groups">`;
