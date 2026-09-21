@@ -585,12 +585,12 @@ def create_node(d):
     return {'id':nid}
 
 
-def stats_ports_rows(public_only=False):
+def stats_ports_rows(public_only=False, switch_id=None):
     rows=query("""SELECT p.id AS port_id,p.switch_id,p.member_asn,p.port_number,p.type,p.status,p.bandwidth,p.mac_address,p.description,
                          s.name AS switch_name,n.name AS node_name,n.location,COALESCE(sp.enabled,0) AS public_enabled
                   FROM ports p JOIN switches s ON s.id=p.switch_id LEFT JOIN nodes n ON n.id=s.node_id
                   LEFT JOIN stats_public_ports sp ON sp.port_id=p.id
-                  WHERE (?=0 OR COALESCE(sp.enabled,0)=1) ORDER BY n.location,s.name,p.port_number""",(1 if public_only else 0,))
+                  WHERE (?=0 OR COALESCE(sp.enabled,0)=1) AND (? IS NULL OR p.switch_id=?) ORDER BY n.location,s.name,p.port_number""",(1 if public_only else 0,switch_id,switch_id))
     out=[]
     for r in rows:
         d=dict(r); sid=int(d['switch_id']); pid=int(d['port_id'])
@@ -611,8 +611,15 @@ def _stats_group_ports(group,public_only=True):
     ids=list(byid) if group.get('mode')=='all' else [int(x) for x in group.get('port_ids',[]) if int(x) in byid]
     return [byid[x] for x in dict.fromkeys(ids)]
 
-def get_stats_config(public_only=False):
-    ports=stats_ports_rows(public_only)
+def stats_hosts():
+    return [dict(r) for r in query('''SELECT s.id,s.name,COALESCE(n.name,'') node_name,COUNT(p.id) port_count
+        FROM switches s LEFT JOIN nodes n ON n.id=s.node_id LEFT JOIN ports p ON p.switch_id=s.id
+        GROUP BY s.id,s.name,n.name ORDER BY n.name,s.name''')]
+
+def get_stats_config(public_only=False, switch_id=None, hosts_only=False):
+    hosts=stats_hosts()
+    if hosts_only: return {'hosts':hosts,'ports':[],'groups':[],'public_url':'https://stats-dev.ji.iix.net.id/'}
+    ports=stats_ports_rows(public_only, switch_id)
     groups=[dict(g) for g in query('SELECT * FROM stats_public_groups WHERE (?=0 OR enabled=1) ORDER BY id',(1 if public_only else 0,))]
     for g in groups:
         try:g['port_ids']=json.loads(g.get('port_ids') or '[]')
@@ -622,7 +629,7 @@ def get_stats_config(public_only=False):
                         'in_bps':sum(x['last_in_bps'] for x in selected) if selected and all(x['last_in_bps'] is not None for x in selected) else None,
                         'out_bps':sum(x['last_out_bps'] for x in selected) if selected and all(x['last_out_bps'] is not None for x in selected) else None,
                         'rrd_available':any(x.get('rrd_available') for x in selected)}
-    return {'ports':ports,'groups':groups,'public_url':'https://stats-dev.ji.iix.net.id/'}
+    return {'hosts':hosts,'ports':ports,'groups':groups,'public_url':'https://stats-dev.ji.iix.net.id/'}
 
 def stats_group_graph(group_id, start='-48h', end='now'):
     g=query('SELECT * FROM stats_public_groups WHERE id=? AND enabled=1',(int(group_id),),one=True)
@@ -1168,7 +1175,9 @@ class Handler(BaseHTTPRequestHandler):
                 if path=='/api/nodes':return self.response(list_nodes())
                 if path=='/api/ipam':return self.response(list_ipam(int(__import__('urllib.parse',fromlist=['parse_qs']).parse_qs(urlsplit(self.path).query).get('family',['0'])[0]) or None))
                 if path=='/api/switches':return self.response(list_switches())
-                if path=='/api/stats/config':return self.response(get_stats_config(False))
+                if path=='/api/stats/config':
+                    qs=__import__('urllib.parse',fromlist=['parse_qs']).parse_qs(urlsplit(self.path).query)
+                    return self.response(get_stats_config(False,int(qs['switch_id'][0]) if qs.get('switch_id') else None,qs.get('hosts',['0'])[0]=='1'))
                 match=re.fullmatch(r'/api/switches/(\d+)/ports/(\d+)/(data|graph)',path)
                 if match:
                     sid,pid,kind=int(match[1]),int(match[2]),match[3]

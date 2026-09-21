@@ -254,114 +254,31 @@ async function ipamPage(family=4,page=1,term=''){
 }
 
 let selectedStatsSwitch = '';
+let statsHosts = [];
 let cachedStatsConfig = null;
 async function statsPage(){
-  if (!cachedStatsConfig) {
-    cachedStatsConfig = await api('/stats/config');
+  if (!statsHosts.length) {
+    const meta=await api('/stats/config?hosts=1');
+    statsHosts=meta.hosts||[];
   }
-  const cfg = cachedStatsConfig;
-  let html = heading('Stats & Grafik', 'Pilih host switch untuk memuat port secara cepat, atau pilih Agregat untuk grup publik.');
-
-  const groupedPorts = cfg.ports.reduce((acc, p) => {
-    acc[p.switch_name] = acc[p.switch_name] || [];
-    acc[p.switch_name].push(p);
-    return acc;
-  }, {});
-  Object.values(groupedPorts).forEach(ports=>ports.sort(comparePort));
-  const switchNames = Object.keys(groupedPorts);
-
-  if (!selectedStatsSwitch || (!switchNames.includes(selectedStatsSwitch) && selectedStatsSwitch !== '__aggregate__' && selectedStatsSwitch !== '__all__')) {
-    selectedStatsSwitch = switchNames[0] || '__aggregate__';
+  if (!selectedStatsSwitch) selectedStatsSwitch=statsHosts[0]?.id ? String(statsHosts[0].id) : '__aggregate__';
+  const isAggregate=selectedStatsSwitch==='__aggregate__';
+  const isAll=selectedStatsSwitch==='__all__';
+  const url=(isAggregate||isAll)?'/stats/config':'/stats/config?switch_id='+encodeURIComponent(selectedStatsSwitch);
+  if (!cachedStatsConfig || cachedStatsConfig.url!==url) cachedStatsConfig={url,data:await api(url)};
+  const cfg=cachedStatsConfig.data;
+  let html=heading('Stats & Grafik','Satu host dimuat dulu. Pilih host lain, agregat, atau semua switch bila diperlukan.');
+  html+=`<div class="card"><div class="row"><h3>Stats / Grafik</h3><a href="${cfg.public_url}" target="_blank" class="btn small">Buka Halaman Publik</a></div><div class="row"><label class="label" for="stats-switch-filter">Host Switch / Agregat</label><select class="field" id="stats-switch-filter">${statsHosts.map(h=>`<option value="${h.id}" ${String(h.id)===selectedStatsSwitch?'selected':''}>${esc(h.name)} (${esc(h.node_name)}) · ${h.port_count} port</option>`).join('')}<option value="__aggregate__" ${isAggregate?'selected':''}>Agregat (Grup Publik)</option><option value="__all__" ${isAll?'selected':''}>Tampilkan Semua Switch</option></select></div></div>`;
+  if(isAggregate){
+    const groups=(cfg.groups&&cfg.groups.length?cfg.groups:[{id:0,name:'Agregat Total',mode:'all',port_ids:[],enabled:1}]);
+    html+=`<div class="card"><h3>Grup Agregat</h3><div id="stats-groups">`;
+    groups.forEach(g=>{html+=`<div class="form-grid stats-group"><input class="field g-name" value="${esc(g.name)}"><select class="field g-mode"><option value="selected" ${g.mode==='selected'?'selected':''}>Port Terpilih</option><option value="all" ${g.mode==='all'?'selected':''}>Semua port yang dipublikasikan</option></select><label><input class="g-enabled" type="checkbox" ${g.enabled?'checked':''}> Tampilkan</label><div style="grid-column:1/-1">${cfg.ports.map(p=>`<label><input class="g-port" type="checkbox" value="${p.port_id}" ${(g.port_ids||[]).includes(p.port_id)?'checked':''}>${esc(p.switch_name)} / ${esc(p.port_number)}</label>`).join('')}</div></div>`});
+    html+=`</div></div>`;
+  }else{
+    html+=`<div class="card"><table class="table"><thead><tr><th>Pilih</th><th>Switch</th><th>Port</th><th>Bandwidth</th><th>Member AS</th><th>Tersedia</th></tr></thead><tbody>${cfg.ports.map(p=>`<tr><td><input type="checkbox" class="stat-port-cb" data-id="${p.port_id}" ${p.public_enabled?'checked':''}></td><td>${esc(p.node_name)} - ${esc(p.switch_name)}</td><td>${esc(p.port_number)}</td><td>${esc(p.bandwidth)}</td><td>AS${p.member_asn}</td><td>${p.rrd_available?'<span class="badge success">Ya</span>':'<span class="badge warning">Tdk</span>'}</td></tr>`).join('')||'<tr><td colspan="6">Tidak ada port.</td></tr>'}</tbody></table></div>`;
   }
-
-  html += `<div class="card"><div class="row"><h3>Daftar Port Publik</h3><a href="${cfg.public_url}" target="_blank" class="btn small">Buka Halaman Publik</a></div>
-  <div class="row"><label class="label" for="stats-switch-filter">Pilih Host Switch / Agregat</label>
-  <select class="field" id="stats-switch-filter">
-    ${switchNames.map(n => `<option value="${esc(n)}" ${selectedStatsSwitch === n ? 'selected' : ''}>Switch: ${esc(n)}</option>`).join('')}
-    <option value="__aggregate__" ${selectedStatsSwitch === '__aggregate__' ? 'selected' : ''}>Agregat (Grup Publik)</option>
-    <option value="__all__" ${selectedStatsSwitch === '__all__' ? 'selected' : ''}>Tampilkan Semua Switch</option>
-  </select></div></div>`;
-
-  if (selectedStatsSwitch === '__aggregate__') {
-    html += `<div class="card"><h3>Grup Agregat (Tampil di Publik)</h3>
-    <div id="stats-groups">`;
-
-    if (!cfg.groups || cfg.groups.length === 0) {
-      cfg.groups = [{id:0, name:'Agregat Total', mode:'all', port_ids:[], enabled:1}];
-    }
-
-    cfg.groups.forEach((g, idx) => {
-      html += `<div class="form-grid stats-group" style="padding-bottom:10px;border-bottom:1px solid #eee;margin-bottom:10px;" data-idx="${idx}">
-        <input type="text" class="field g-name" value="${esc(g.name)}" placeholder="Nama Grup">
-        <select class="field g-mode">
-          <option value="selected" ${g.mode==='selected'?'selected':''}>Port Terpilih</option>
-          <option value="all" ${g.mode==='all'?'selected':''}>Semua port yang dipublikasikan</option>
-        </select>
-        <label><input type="checkbox" class="g-enabled" ${g.enabled?'checked':''}> Tampilkan</label>
-        <div style="grid-column: 1 / -1;">`;
-
-      for (const [switchName, ports] of Object.entries(groupedPorts)) {
-        html += `<div style="margin-top:8px;"><b>${esc(switchName)}</b></div><div style="display:flex; flex-wrap:wrap; gap:10px;">`;
-        ports.forEach(p => {
-          html += `<label><input class="g-port" type="checkbox" value="${p.port_id}" ${(g.port_ids||[]).includes(p.port_id)?'checked':''}>${esc(p.port_number)} (AS${p.member_asn})</label>`;
-        });
-        html += `</div>`;
-      }
-
-      html += `</div></div>`;
-    });
-
-    html += `</div></div>
-    <div class="row"><button class="btn primary" id="btn-save-stats">Simpan Pengaturan Agregat</button></div>`;
-  } else {
-    const visibleSwitchNames = selectedStatsSwitch === '__all__' ? switchNames : [selectedStatsSwitch];
-    html += `<div class="card"><table class="table"><thead><tr><th>Pilih</th><th>Switch</th><th>Port</th><th>Bandwidth</th><th>Member AS</th><th>Tersedia</th></tr></thead><tbody>`;
-    for (const switchName of visibleSwitchNames) {
-      const visiblePorts = groupedPorts[switchName] || [];
-      const nodeName = visiblePorts[0]?.node_name || '';
-      html += `<tr><td colspan="6" style="background:#f9f9f9; padding-top:10px;"><b>Switch: ${esc(switchName)} (${esc(nodeName)})</b></td></tr>`;
-      visiblePorts.forEach(p => {
-        html += `<tr>
-          <td><input type="checkbox" class="stat-port-cb" data-id="${p.port_id}" ${p.public_enabled ? 'checked' : ''}></td>
-          <td>${esc(p.node_name)} - ${esc(p.switch_name)}</td>
-          <td>${esc(p.port_number)}</td>
-          <td>${esc(p.bandwidth)}</td>
-          <td>AS${p.member_asn}</td>
-          <td>${p.rrd_available ? '<span class="badge success">Ya</span>' : '<span class="badge warning">Tdk</span>'}</td>
-        </tr>`;
-      });
-    }
-    html += `</tbody></table></div>
-    <div class="row"><button class="btn primary" id="btn-save-stats">Simpan Pengaturan Port</button></div>`;
-  }
-
-  setTimeout(() => {
-    const btn = document.getElementById('btn-save-stats');
-    if (btn) btn.addEventListener('click', async () => {
-      const payload = {};
-      const portCbs = document.querySelectorAll('.stat-port-cb');
-      if (portCbs.length > 0) {
-        payload.ports = Array.from(portCbs).map(cb => ({
-          port_id: parseInt(cb.dataset.id),
-          enabled: cb.checked ? 1 : 0
-        }));
-      }
-      const groupEls = document.querySelectorAll('.stats-group');
-      if (groupEls.length > 0) {
-        payload.groups = Array.from(groupEls).map(el => ({
-          name: el.querySelector('.g-name').value,
-          mode: el.querySelector('.g-mode').value,
-          enabled: el.querySelector('.g-enabled').checked ? 1 : 0,
-          port_ids: Array.from(el.querySelectorAll('.g-port:checked')).map(cb => Number(cb.value))
-        }));
-      }
-      await api('/stats/config', 'POST', payload);
-      cachedStatsConfig = null;
-      toast('Pengaturan grafik disimpan');
-      render();
-    });
-  }, 100);
-
+  html+=`<div class="row"><button class="btn primary" id="btn-save-stats">Simpan Pengaturan</button></div>`;
+  setTimeout(()=>{const f=$('#stats-switch-filter');if(f)f.onchange=e=>{selectedStatsSwitch=e.target.value;render()};const b=$('#btn-save-stats');if(b)b.onclick=async()=>{const payload={};const c=document.querySelectorAll('.stat-port-cb');if(c.length)payload.ports=[...c].map(x=>({port_id:Number(x.dataset.id),enabled:x.checked?1:0}));const g=document.querySelectorAll('.stats-group');if(g.length)payload.groups=[...g].map(x=>({name:x.querySelector('.g-name').value,mode:x.querySelector('.g-mode').value,enabled:x.querySelector('.g-enabled').checked?1:0,port_ids:[...x.querySelectorAll('.g-port:checked')].map(y=>Number(y.value))}));await api('/stats/config','POST',payload);cachedStatsConfig=null;toast('Pengaturan grafik disimpan');render()};},0);
   return html;
 }
 function startPolling(){clearInterval(poll);poll=setInterval(async()=>{if(!session||(view!=='members'&&!state.jobs.some(j=>['generating','validating','deploying'].includes(j.status))))return;try{await refresh();if(view==='deploy'||view==='activity'||view==='members')render()}catch{}},2500)}
