@@ -614,7 +614,7 @@ def _stats_group_ports(group,public_only=True):
 def stats_hosts():
     return [dict(r) for r in query('''SELECT s.id,s.name,COALESCE(n.name,'') node_name,COUNT(p.id) port_count
         FROM switches s LEFT JOIN nodes n ON n.id=s.node_id LEFT JOIN ports p ON p.switch_id=s.id
-        GROUP BY s.id,s.name,n.name ORDER BY n.name,s.name''')]
+        GROUP BY s.id,s.name,n.name ORDER BY CASE WHEN COUNT(p.id)=0 THEN 1 ELSE 0 END,COUNT(p.id),n.name,s.name''')]
 
 def get_stats_config(public_only=False, switch_id=None, hosts_only=False):
     hosts=stats_hosts()
