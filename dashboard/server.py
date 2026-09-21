@@ -642,15 +642,16 @@ def save_stats_config(d,actor='system'):
         pid=int(item.get('port_id'))
         if pid not in valid: raise Problem('Port tidak ditemukan.',404)
         query('INSERT INTO stats_public_ports(port_id,enabled) VALUES(?,?) ON CONFLICT(port_id) DO UPDATE SET enabled=excluded.enabled',(pid,1 if item.get('enabled') else 0))
-    query('DELETE FROM stats_public_groups')
-    for g in d.get('groups',[]) if isinstance(d.get('groups',[]),list) else []:
-        name=str(g.get('name','')).strip()[:80] or 'Agregat'
-        mode=str(g.get('mode','selected'))
-        if mode not in ('selected','all'): raise Problem('Mode agregat tidak valid.',400)
-        raw=g.get('port_ids',[])
-        if not isinstance(raw,list): raise Problem('Pilihan port agregat tidak valid.',400)
-        ids=list(dict.fromkeys(int(x) for x in raw if int(x) in valid))
-        query('INSERT INTO stats_public_groups(name,mode,port_ids,enabled) VALUES(?,?,?,?)',(name,mode,json.dumps(ids),1 if g.get('enabled',True) else 0))
+    if 'groups' in d:
+        query('DELETE FROM stats_public_groups')
+        for g in d.get('groups',[]) if isinstance(d.get('groups',[]),list) else []:
+            name=str(g.get('name','')).strip()[:80] or 'Agregat'
+            mode=str(g.get('mode','selected'))
+            if mode not in ('selected','all'): raise Problem('Mode agregat tidak valid.',400)
+            raw=g.get('port_ids',[])
+            if not isinstance(raw,list): raise Problem('Pilihan port agregat tidak valid.',400)
+            ids=list(dict.fromkeys(int(x) for x in raw if int(x) in valid))
+            query('INSERT INTO stats_public_groups(name,mode,port_ids,enabled) VALUES(?,?,?,?)',(name,mode,json.dumps(ids),1 if g.get('enabled',True) else 0))
     audit('stats','Pengaturan Stats/Graph diperbarui.',actor)
     return get_stats_config(False)
 
