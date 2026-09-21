@@ -670,6 +670,14 @@ def sync_ipam_yaml():
             if row: query('UPDATE ipam_addresses SET family=?,prefix=?,member_asn=?,member_name=? WHERE id=?',(family,prefix,asn,name,row['id']))
             else: query('INSERT INTO ipam_addresses(family,address,prefix,location,member_asn,member_name,source) VALUES(?,?,?,?,?,?,?)',(family,str(addr),prefix,loc['code'],asn,name,'yaml'))
 
+def ensure_ipv6_pool(limit=500):
+    import ipaddress
+    net=ipaddress.ip_network('2001:7fa:2:50ba::/64')
+    existing={r['address'] for r in query('SELECT address FROM ipam_addresses WHERE family=6')}
+    rows=[(6,str(net.network_address+n),str(net),'SUB',None,'',None,'','pool') for n in range(1,limit+1) if str(net.network_address+n) not in existing]
+    for row in rows: query('INSERT INTO ipam_addresses(family,address,prefix,location,member_asn,member_name,port_id,mac_address,source) VALUES(?,?,?,?,?,?,?,?,?)',row)
+    return {'prefix':str(net),'generated':len(rows),'total':limit}
+
 def list_ipam(family=None):
     sync_ipam_yaml()
     if family == 4:
@@ -807,7 +815,8 @@ def assign_peer_port(asn, d):
     # Port fisik yang sudah ditemukan SNMP disimpan dengan member_asn=0.
     # Assign harus MEMAKAI baris itu (UPDATE), bukan INSERT baru, agar tidak
     # menabrak UNIQUE(switch_id,port_number) dan agar tipe SNMP tetap terjaga.
-    target=query('SELECT id,type,member_asn,description FROM ports WHERE switch_id=? AND port_number=?',(sw['id'],port_number),one=True)
+    target=query('SELECT id,type,member_asn,description,bandwidth FROM ports WHERE switch_id=? AND port_number=?',(sw['id'],port_number),one=True)
+    if target and str(target['bandwidth'] or '').strip(): bandwidth=str(target['bandwidth']).strip()
     if target and target['member_asn'] and int(target['member_asn']) not in (0,asn):
         raise Problem('Port %s sudah dipakai AS%s.'%(port_number,target['member_asn']),409)
     previous=query('SELECT id,switch_id,port_number,type FROM ports WHERE member_asn=?',(asn,),one=True)
@@ -860,9 +869,14 @@ def discover_switch(sid):
     try:
         walk=run(["snmpwalk","-v2c","-c",sw["community"],"-t","3","-r","1",sw["ip"],".1.3.6.1.2.1.31.1.1.1.1"],timeout=30)
         walk_alias=run(["snmpwalk","-v2c","-c",sw["community"],"-t","3","-r","1",sw["ip"],".1.3.6.1.2.1.31.1.1.1.18"],timeout=30)
+        walk_speed=run(["snmpwalk","-v2c","-c",sw["community"],"-t","3","-r","1",sw["ip"],".1.3.6.1.2.1.31.1.1.1.15"],timeout=30)
     except Problem:
         pass
     aliases={}
+    speeds={}
+    for line in walk_speed.splitlines():
+        m=re.search(r'(?:iso\.3|1)\.6\.1\.2\.1\.31\.1\.1\.1\.15\.(\d+)\s*=.*?(\d+)\s*$',line)
+        if m and int(m.group(2))>0: speeds[int(m.group(1))]=str(int(m.group(2)))+' Mbps'
     for line in walk_alias.splitlines():
         m=re.search(r'(?:iso\.3|1)\.6\.1\.2\.1\.31\.1\.1\.1\.18\.(\d+)\s*=\s*(.+)$',line)
         if m: aliases[int(m.group(1))]=parse_snmp_value(line)
@@ -878,10 +892,10 @@ def discover_switch(sid):
         desc=aliases.get(ifindex,'')[:80]
         existing=query('SELECT id FROM ports WHERE switch_id=? AND port_number=?',(sid,name),one=True)
         if not existing:
-            query('INSERT INTO ports(switch_id,member_asn,port_number,type,status,bandwidth,mac_address,description) VALUES(?,?,?,?,?,?,?,?)',(sid,0,name,'SNMP ifName','unassigned','','',desc))
+            query('INSERT INTO ports(switch_id,member_asn,port_number,type,status,bandwidth,mac_address,description) VALUES(?,?,?,?,?,?,?,?)',(sid,0,name,'SNMP ifName','unassigned',speeds.get(ifindex,''),'',desc))
             port_count+=1
         else:
-            query('UPDATE ports SET description=? WHERE id=?',(desc,existing['id']))
+            query("UPDATE ports SET description=?,bandwidth=CASE WHEN member_asn=0 THEN ? ELSE bandwidth END WHERE id=?",(desc,speeds.get(ifindex,''),existing['id']))
     query('UPDATE switches SET vendor=?,model=?,sys_name=?,sys_descr=? WHERE id=?',(vendor,model,sysname,out[:2000],sid))
     return {'id':sid,'vendor':vendor,'model':model,'sys_name':sysname,'sys_descr':out[:2000],'ports_discovered':port_count,'ports_seen':len(seen)}
 
