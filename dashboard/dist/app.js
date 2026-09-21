@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const portSortKey=s=>String(s??'').toLowerCase().split(/(\d+)/).map((x,i)=>i%2?Number(x):x); const comparePort=(a,b)=>{const x=portSortKey(a.port_number),y=portSortKey(b.port_number);for(let i=0;i<Math.max(x.length,y.length);i++){if(x[i]===y[i])continue;if(x[i]===undefined)return -1;if(y[i]===undefined)return 1;return typeof x[i]==='number'&&typeof y[i]==='number'?x[i]-y[i]:String(x[i]).localeCompare(String(y[i]));}return 0};
 const icons={grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',pin:'M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0',server:'M3 3h18v7H3z M3 14h18v7H3z M6 6h.01 M6 17h.01 M10 6h8 M10 17h8',peers:'M12 4v7 M4 20v-6h16v6 M12 14v6 M9 2h6v5H9z M2 19h4v3H2z M10 19h4v3h-4z M18 19h4v3h-4z',rocket:'M12 16c5-3 8-8 8-13-5 0-10 3-13 8 M7 11l-4 1v5l5-1 M12 16l-1 5h5l1-5 M6 19l-3 3 M14 8h.01',clock:'M12 8v5l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M9 3l1-2h4l1 2 3 2 3 1v4l-2 2 2 2v4l-3 1-3 2-1 2h-4l-1-2-3-2-3-1v-4l2-2-2-2V6l3-1z',arrow:'M5 12h14 M13 6l6 6-6 6',chevron:'M9 5l7 7-7 7',plus:'M12 5v14 M5 12h14',check:'M5 12l4 4L19 6',shield:'M12 2l8 3v7c0 5-8 10-8 10S4 17 4 12V5z M8 11l3 3 5-6',moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12',book:'M12 5C8 2 4 3 2 4v16c4-2 7-1 10 1 3-2 6-3 10-1V4c-2-1-6-2-10 1v16',logout:'M9 3H3v18h6 M10 12h11 M16 7l5 5-5 5',search:'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',file:'M14 2H4v20h16V8z M14 2v6h6 M8 12h8 M8 16h8',download:'M12 3v12 M7 10l5 5 5-5 M3 16v5h18v-5',refresh:'M20 7V2l-4 4 M4 17v5l4-4 M20 7A9 9 0 0 0 4 5 M4 17a9 9 0 0 0 16 2',menu:'M3 5h18 M3 12h18 M3 19h18',close:'M5 5l14 14 M5 19L19 5',code:'M8 5l-6 7 6 7 M16 5l6 7-6 7 M14 3l-4 18',alert:'M12 3L2 21h20z M12 9v5 M12 18h.01',key:'M14 9a5 5 0 1 1-10 0 5 5 0 0 1 10 0 M13 12l8 8 M17 16l3-3'};
 const I=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[n]||icons.grid}"/></svg>`;
 let session=null,state=null,view='overview',selectedLocation='SUB',locationTab='overview',detail=null,page=1,search='',family='all',selectedMachine='',selectedJob=null,deployVersions=[],poll=null;
@@ -123,7 +124,7 @@ async function assignConnection(asn){
     const manualInput = document.getElementById('f-port-manual');
     sel.innerHTML = '<option value="">Pilih Port (SNMP)</option>';
     if(!sw) return;
-    const sorted = [...(sw.ports||[])].sort((a,b)=>a.port_number.localeCompare(b.port_number, undefined, {numeric:true}));
+    const sorted = [...(sw.ports||[])].sort(comparePort);
     for(const p of sorted) {
       const desc = p.description ? ` (${p.description})` : '';
       const asnTag = p.member_asn && Number(p.member_asn) !== Number(asn) ? ` [AS${p.member_asn}]` : '';
@@ -266,6 +267,7 @@ async function statsPage(){
     acc[p.switch_name].push(p);
     return acc;
   }, {});
+  Object.values(groupedPorts).forEach(ports=>ports.sort(comparePort));
   const switchNames = Object.keys(groupedPorts);
 
   if (!selectedStatsSwitch || (!switchNames.includes(selectedStatsSwitch) && selectedStatsSwitch !== '__aggregate__' && selectedStatsSwitch !== '__all__')) {
