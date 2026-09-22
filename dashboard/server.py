@@ -307,7 +307,7 @@ def get_location(code):
 def get_machine(mid):
     m = query('SELECT * FROM machines WHERE id=?',(mid,),True)
     if not m: raise Problem('Mesin tidak ditemukan.',404)
-    return m
+    m.update(host="rs-dev",ssh_port=22,ssh_user="mimbar");return m
 
 def get_job(jid):
     j = query('SELECT * FROM jobs WHERE id=?',(jid,),True)
@@ -616,6 +616,26 @@ def stats_hosts():
         FROM switches s LEFT JOIN nodes n ON n.id=s.node_id LEFT JOIN ports p ON p.switch_id=s.id
         GROUP BY s.id,s.name,n.name ORDER BY CASE WHEN COUNT(p.id)=0 THEN 1 ELSE 0 END,COUNT(p.id),n.name,s.name''')]
 
+def stats_public_overview(ports):
+    samples=[]
+    for p in ports:
+        for key in ('last_in_bps','last_out_bps'):
+            v=p.get(key)
+            if isinstance(v,(int,float)):
+                samples.append(v)
+    return {
+        'peak_traffic_bps':max(samples) if samples else None,
+        'unique_member_asn':len({int(p['member_asn']) for p in ports if int(p.get('member_asn') or 0)>0}),
+        'bgp_sessions':None,
+        'prefix_count':None,
+        'sources':{
+            'peak_traffic':'RRD last in/out samples from published ports',
+            'unique_member_asn':'ports.member_asn from published ports',
+            'bgp_sessions':'unavailable: no public/dashboard authoritative field found',
+            'prefix_count':'unavailable: no public/dashboard authoritative field found'
+        }
+    }
+
 def get_stats_config(public_only=False, switch_id=None, hosts_only=False):
     hosts=stats_hosts()
     if hosts_only: return {'hosts':hosts,'ports':[],'groups':[],'public_url':'https://stats-dev.ji.iix.net.id/'}
@@ -629,7 +649,10 @@ def get_stats_config(public_only=False, switch_id=None, hosts_only=False):
                         'in_bps':sum(x['last_in_bps'] for x in selected) if selected and all(x['last_in_bps'] is not None for x in selected) else None,
                         'out_bps':sum(x['last_out_bps'] for x in selected) if selected and all(x['last_out_bps'] is not None for x in selected) else None,
                         'rrd_available':any(x.get('rrd_available') for x in selected)}
-    return {'hosts':hosts,'ports':ports,'groups':groups,'public_url':'https://stats-dev.ji.iix.net.id/'}
+    result={'hosts':hosts,'ports':ports,'groups':groups,'public_url':'https://stats-dev.ji.iix.net.id/'}
+    if public_only:
+        result['overview']=stats_public_overview(ports)
+    return result
 
 def stats_group_graph(group_id, start='-48h', end='now'):
     g=query('SELECT * FROM stats_public_groups WHERE id=? AND enabled=1',(int(group_id),),one=True)
@@ -660,7 +683,7 @@ def save_stats_config(d,actor='system'):
             ids=list(dict.fromkeys(int(x) for x in raw if int(x) in valid))
             query('INSERT INTO stats_public_groups(name,mode,port_ids,enabled) VALUES(?,?,?,?)',(name,mode,json.dumps(ids),1 if g.get('enabled',True) else 0))
     audit('stats','Pengaturan Stats/Graph diperbarui.',actor)
-    return get_stats_config(False)
+    return {'ok':True}
 
 def sync_ipam_yaml():
     """Import current YAML allocation into DB. Never overwrite UI-linked port/MAC."""
@@ -757,7 +780,7 @@ def create_ipam(d):
 def list_switches():
     rows=query('''SELECT s.id, s.node_id, s.name, s.ip, s.vendor, s.model, s.sys_name, s.sys_descr, n.location 
                   FROM switches s JOIN nodes n ON s.node_id = n.id ORDER BY n.location, s.name''')
-    ports=query('SELECT * FROM ports ORDER BY switch_id,port_number')
+    ports=query('SELECT p.*,COALESCE(sp.enabled,0) public_enabled FROM ports p LEFT JOIN stats_public_ports sp ON sp.port_id=p.id ORDER BY p.switch_id,p.port_number')
     by={r['id']:[] for r in rows}
     for p in ports: by.setdefault(p['switch_id'],[]).append(p)
     for r in rows: r['ports']=by.get(r['id'],[])
@@ -823,27 +846,42 @@ def assign_peer_port(asn, d):
     # Port fisik yang sudah ditemukan SNMP disimpan dengan member_asn=0.
     # Assign harus MEMAKAI baris itu (UPDATE), bukan INSERT baru, agar tidak
     # menabrak UNIQUE(switch_id,port_number) dan agar tipe SNMP tetap terjaga.
-    target=query('SELECT id,type,member_asn,description,bandwidth FROM ports WHERE switch_id=? AND port_number=?',(sw['id'],port_number),one=True)
-    # Keep the explicitly selected service capacity; do not overwrite it with cached port data.
-    if target and target['member_asn'] and int(target['member_asn']) not in (0,asn):
-        raise Problem('Port %s sudah dipakai AS%s.'%(port_number,target['member_asn']),409)
-    previous=query('SELECT id,switch_id,port_number,type FROM ports WHERE member_asn=?',(asn,),one=True)
-    if previous and (not target or previous['id']!=target['id']):
-        # Lepas port lama: kalau hasil SNMP discovery, kembalikan ke pool.
-        if str(previous['type'] or '').startswith('SNMP'):
-            query("UPDATE ports SET member_asn=0,status='unassigned',bandwidth='',mac_address='' WHERE id=?",(previous['id'],))
+    if 'public_enabled' in d and d['public_enabled'] not in (True, False, 0, 1):
+        raise Problem('Pilihan publikasi port tidak valid.')
+    with connect() as c:
+        c.execute('BEGIN IMMEDIATE')
+        def tx(sql,args=(),one=False):
+            cur=c.execute(sql,args)
+            if cur.description:
+                rows=[dict(x) for x in cur.fetchall()]
+                return (rows[0] if rows else None) if one else rows
+            return cur.lastrowid
+        target=tx('SELECT id,type,member_asn,description,bandwidth FROM ports WHERE switch_id=? AND port_number=?',(sw['id'],port_number),one=True)
+        # Keep the explicitly selected service capacity; do not overwrite it with cached port data.
+        if target and target['member_asn'] and int(target['member_asn']) not in (0,asn):
+            raise Problem('Port %s sudah dipakai AS%s.'%(port_number,target['member_asn']),409)
+        previous=tx('SELECT id,switch_id,port_number,type FROM ports WHERE member_asn=?',(asn,),one=True)
+        if previous and (not target or previous['id']!=target['id']):
+            # Lepas port lama: kalau hasil SNMP discovery, kembalikan ke pool.
+            if str(previous['type'] or '').startswith('SNMP'):
+                tx("UPDATE ports SET member_asn=0,status='unassigned',bandwidth='',mac_address='' WHERE id=?",(previous['id'],))
+            else:
+                tx('DELETE FROM ports WHERE id=?',(previous['id'],))
+        if target:
+            physical_type=target['type'] or 'Belum terdeteksi'
+            tx('UPDATE ports SET member_asn=?,status=?,bandwidth=?,mac_address=? WHERE id=?',(asn,status,bandwidth,mac,target['id']))
+            pid=target['id']
         else:
-            query('DELETE FROM ports WHERE id=?',(previous['id'],))
-    if target:
-        physical_type=target['type'] or 'Belum terdeteksi'
-        query('UPDATE ports SET member_asn=?,status=?,bandwidth=?,mac_address=? WHERE id=?',(asn,status,bandwidth,mac,target['id']))
-        pid=target['id']
-    else:
-        physical_type='Belum terdeteksi'
-        pid=query('INSERT INTO ports(switch_id,member_asn,port_number,type,status,bandwidth,mac_address,description) VALUES(?,?,?,?,?,?,?,?)',(sw['id'],asn,port_number,physical_type,status,bandwidth,mac,''))
-    query('UPDATE ipam_addresses SET port_id=?,mac_address=? WHERE member_asn=?',(pid,mac,asn))
+            physical_type='Belum terdeteksi'
+            pid=tx('INSERT INTO ports(switch_id,member_asn,port_number,type,status,bandwidth,mac_address,description) VALUES(?,?,?,?,?,?,?,?)',(sw['id'],asn,port_number,physical_type,status,bandwidth,mac,''))
+        tx('UPDATE ipam_addresses SET port_id=?,mac_address=? WHERE member_asn=?',(pid,mac,asn))
+        if 'public_enabled' in d:
+            tx('INSERT INTO stats_public_ports(port_id,enabled) VALUES(?,?) ON CONFLICT(port_id) DO UPDATE SET enabled=excluded.enabled',(pid,int(bool(d['public_enabled']))))
+        visibility=tx('SELECT enabled FROM stats_public_ports WHERE port_id=?',(pid,),one=True)
+        public_enabled=int(bool(visibility and visibility['enabled']))
     audit('ports','Port '+port_number+' ditetapkan ke AS'+str(asn)+'.')
-    return {'id':pid,'port_number':port_number,'physical_type':physical_type,'bandwidth':bandwidth}
+    return {'id':pid,'port_number':port_number,'physical_type':physical_type,'bandwidth':bandwidth,'public_enabled':public_enabled}
+
 
 def infer_vendor_model(text):
     low=text.lower(); vendor=''; model=''
@@ -920,6 +958,83 @@ def update_job(jid,status,log,**fields):
     values = {'status':status,'log':log,**fields}
     query('UPDATE jobs SET '+','.join(k+'=?' for k in values)+' WHERE id=?',tuple(values.values())+(jid,))
 
+LAB_RS_MACHINE = "rs-dev"
+LAB_RS_CONFIRMATION = "APPLY LAB RS rs-dev"
+def labrs_dir():
+ p=DATA/"lab-rs";p.mkdir(parents=True,exist_ok=True);return p
+def labrs_get(i):
+ p=labrs_dir()/(i+".json")
+ if not re.fullmatch(r"[a-f0-9]{32}",i) or not p.is_file():raise Problem("Job Lab RS tidak ditemukan.",404)
+ return json.loads(p.read_text())
+def labrs_save(j):
+ p=labrs_dir()/(j["id"]+".json");t=p.with_suffix(".tmp");t.write_text(json.dumps(j,sort_keys=True));os.replace(t,p)
+def labrs_machine():
+ m=query("SELECT * FROM machines WHERE id=?",(LAB_RS_MACHINE,),True)
+ if not m:raise Problem("Target rs-dev tidak ditemukan.",503)
+ m.update(host="rs-dev",ssh_port=22,ssh_user="mimbar")
+ return m
+
+def labrs_ssh_args(m):
+ # Lab transport may only target pinned internal rs-dev machine.
+ if m.get("id") != LAB_RS_MACHINE or m.get("host") != "rs-dev":
+  raise Problem("Target Lab RS harus rs-dev internal.",409)
+ m=dict(m);m.pop('ssh_key',None)
+ return ssh_args(m,key=str(DATA/'keys'/'rs_dev'),hosts=str(DATA/'keys'/'known_hosts_labrs'))
+
+def labrs_src_prepare(src,work):
+ if not src.is_dir(): raise Problem("Sumber ARouteServer tidak ditemukan: "+str(src),503)
+ # Generator needs source tree, not only selected template files.
+ shutil.copytree(src,work,dirs_exist_ok=True)
+ if not (src/"arouteserver.yml").is_file(): raise Problem("Prasyarat sumber ARouteServer: arouteserver.yml tidak ditemukan: "+str(src),503)
+ opts=yaml.safe_load((src/"arouteserver.yml").read_text()) or {}
+ bgpq4=None
+ for candidate in [ROOT/'tools/bgpq4/usr/bin/bgpq4',Path('/usr/local/bin/bgpq4'),Path('/app/tools/bgpq4'),shutil.which('bgpq4'),shutil.which('bgpq3')]:
+  if candidate and Path(candidate).is_file() and os.access(candidate,os.X_OK):
+   bgpq4=str(candidate);break
+ if not bgpq4: raise Problem("Prasyarat generator: bgpq4 tidak tersedia atau tidak executable. Periksa /usr/local/bin, /app/tools, atau pasang bgpq4.",503)
+ (work/'cache').mkdir(exist_ok=True)
+ opts.update({'cfg_dir':str(work),'cache_dir':str(work/'cache'),'check_new_release':False,'cfg_bogons':str(work/'bogons.yml'),'templates_dir':str(work/'templates'),'bgpq3_path':bgpq4,'bgpq3_timeout':20})
+ if not (work/'bogons.yml').is_file(): raise Problem("Sumber ARouteServer tidak memuat bogons.yml.",503)
+ (work/"arouteserver.yml").write_text(yaml.safe_dump(opts,sort_keys=False))
+
+def labrs_gen(location,actor):
+ loc=get_location(str(location).upper());m=labrs_machine();i=secrets.token_hex(16);w=labrs_dir()/i;j={"id":i,"namespace":"lab-rs","machine":"rs-dev","location":loc["code"],"created":time.time(),"status":"generating","log":""};labrs_save(j)
+ try:
+  cli=generator()
+  if not cli:raise Problem("ARouteServer belum terpasang.",503)
+  src=SOURCE/("arouteserver-"+loc["source"]);w.mkdir();g,c=parsed(loc["general"],loc["clients"]);g["cfg"]["router_id"]=m["router_id"]
+  labrs_src_prepare(src,w)
+  (w/"general.yml").write_text(yaml.safe_dump(g,sort_keys=False));(w/"clients.yml").write_text(loc["clients"]);out=run([cli,"bird","--cfg",str(w/"arouteserver.yml"),"--target-version","2.16","--logging-level","WARNING","-o",str(w/"bird.conf")],timeout=600,cwd=w);conf=(w/"bird.conf").read_text();j.update(status="generated",config=conf,sha256=hashlib.sha256(conf.encode()).hexdigest(),log=out);labrs_save(j);audit("lab_rs_build","Lab RS "+i[:8]+" dari "+loc["code"],actor)
+ except Exception as e:j.update(status="failed",log=str(e));labrs_save(j)
+ return {"id":i}
+def labrs_validate(i,actor):
+ j=labrs_get(i);m=labrs_machine();j.update(status="validating");labrs_save(j)
+ try:
+  version=run(labrs_ssh_args(m)+["/usr/sbin/bird --version"],timeout=30)
+  ver=re.search(r"BIRD\s+(?:version\s+)?(\d+\.\d+(?:\.\d+)?)",version)
+  if not ver or ver.group(1)!="2.19.2":raise Problem("rs-dev BIRD bukan 2.19.2: "+version)
+  out=run(labrs_ssh_args(m)+["sudo -n /usr/local/sbin/mimbar-deploy validate"],timeout=60,input=j["config"])
+  j.update(status="validated",validated_sha=j["sha256"],validated_version=ver.group(1),log=version+"\n"+out);labrs_save(j);audit("lab_rs_validation","Lab RS "+i[:8]+" valid BIRD 2.19.2",actor)
+ except Exception as e:j.update(status="validation_failed",log=str(e));labrs_save(j)
+ return {"id":i}
+def labrs_status(actor):
+ m=labrs_machine();out=run(labrs_ssh_args(m)+["sudo -n /usr/local/sbin/mimbar-deploy status; python3 -c \"import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:29184/status',timeout=5).read().decode())\""],timeout=30);audit("lab_rs_status","Status Lab RS rs-dev diperiksa",actor);return {"output":out,"birdwatcher":"http://rs-dev:29184/status","alice_lg":"/alice-lg/rs-dev"}
+def labrs_apply(i,confirmation,actor):
+ j=labrs_get(i)
+ if confirmation!=LAB_RS_CONFIRMATION:raise Problem("Konfirmasi harus tepat: "+LAB_RS_CONFIRMATION,409)
+ if j.get("status")!="validated" or j.get("validated_sha")!=j.get("sha256"):raise Problem("Lab RS wajib tervalidasi.",409)
+ m=labrs_machine();j.update(status="applying");labrs_save(j)
+ def task():
+  try:
+   out=run(labrs_ssh_args(m)+["sudo -n /usr/local/sbin/mimbar-deploy apply"],timeout=120,input=json.dumps({"config":j["config"],"sha256":j["sha256"],"version":VERSION}));
+   if json.loads(out).get("status")!="deployed":raise Problem("Agent tidak mengonfirmasi apply")
+   j.update(status="applied",log=out);labrs_save(j);audit("lab_rs_apply","Lab RS "+i[:8]+" diterapkan rs-dev",actor)
+  except Exception as e:j.update(status="apply_failed",log=str(e));labrs_save(j)
+ POOL.submit(task);return {"id":i}
+def labrs_rollback(confirmation,actor):
+ if confirmation!=LAB_RS_CONFIRMATION:raise Problem("Konfirmasi harus tepat: "+LAB_RS_CONFIRMATION,409)
+ out=run(ssh_args(labrs_machine())+["sudo -n /usr/local/sbin/mimbar-deploy rollback"],timeout=120);audit("lab_rs_rollback","Lab RS rs-dev rollback",actor);return {"output":out}
+
 def generate_job(jid,loc,m,actor):
     try:
         cli = generator()
@@ -939,7 +1054,7 @@ def generate_job(jid,loc,m,actor):
         opts = yaml.safe_load((src/'arouteserver.yml').read_text()) or {}
         opts['cfg_dir'] = str(work)
         opts['check_new_release'] = False
-        opts['bgpq3_path'] = str(ROOT/'tools/bgpq4/usr/bin/bgpq4') if (ROOT/'tools/bgpq4/usr/bin/bgpq4').exists() else (shutil.which('bgpq4') or shutil.which('bgpq3') or 'bgpq4')
+        opts['bgpq3_path'] = str(ROOT/'tools/bgpq4/usr/bin/bgpq4') if (ROOT/'tools/bgpq4/usr/bin/bgpq4').exists() else (shutil.which('bgpq4') or shutil.which('bgpq3') or '/usr/bin/bgpq4')
         opts['bgpq3_timeout'] = 20
         (work/'arouteserver.yml').write_text(yaml.safe_dump(opts))
         output = run([cli,'bird','--cfg',str(work/'arouteserver.yml'),'--target-version','2.16','--logging-level','WARNING','-o',str(work/'bird.conf')],timeout=600,cwd=work)
@@ -966,9 +1081,9 @@ def validate_job(jid,actor):
         update_job(jid,'validation_failed',str(e),validated_sha=None,validated_version=None)
         audit('validation_failed','Build '+jid[:8]+': '+str(e)[-500:],actor)
 
-def ssh_args(m):
-    key=os.environ.get('MIMBAR_SSH_KEY')
-    hosts=os.environ.get('MIMBAR_KNOWN_HOSTS')
+def ssh_args(m,key=None,hosts=None):
+    key=key or os.environ.get('MIMBAR_SSH_KEY')
+    hosts=hosts or os.environ.get('MIMBAR_KNOWN_HOSTS')
     if m.get('ssh_key'):
         (DATA / 'keys').mkdir(exist_ok=True, mode=0o700)
         kf = DATA / 'keys' / (m['id'] + '.key')
@@ -1171,6 +1286,10 @@ class Handler(BaseHTTPRequestHandler):
             
             if method=='GET':
                 if path=='/api/state':return self.response(summary())
+                if path=='/api/lab-rs':return self.response({'target':'rs-dev','confirmation':LAB_RS_CONFIRMATION,'birdwatcher':'http://rs-dev:29184/status','alice_lg':'/alice-lg/rs-dev','locations':[{'code':x['code'],'name':x['name']} for x in query('SELECT code,name FROM locations ORDER BY code')],'jobs':sorted([json.loads(x.read_text()) for x in labrs_dir().glob('*.json')],key=lambda x:x.get('created',0),reverse=True)})
+                if path=='/api/lab-rs/status':return self.response(labrs_status(actor))
+                match=re.fullmatch(r'/api/lab-rs/jobs/([a-f0-9]{32})',path)
+                if match:return self.response(labrs_get(match[1]))
                 if path=='/api/members':return self.response(onboarding.listing(connect))
                 if path=='/api/nodes':return self.response(list_nodes())
                 if path=='/api/ipam':return self.response(list_ipam(int(__import__('urllib.parse',fromlist=['parse_qs']).parse_qs(urlsplit(self.path).query).get('family',['0'])[0]) or None))
@@ -1351,6 +1470,10 @@ class Handler(BaseHTTPRequestHandler):
                 mid=secrets.token_hex(8)
                 query('INSERT INTO machines(id,location,name,host,router_id,ssh_user,ssh_port,ssh_key) VALUES(?,?,?,?,?,?,?,?)',(mid,loc['code'],name,host,d['router_id'],user,port,d.get('ssh_key')))
                 audit('machine',name+' ditambahkan ke '+loc['code']+'.',actor); sync_alice_now(); return self.response({'id':mid},201)
+            if method=='POST' and path=='/api/lab-rs/generate':return self.response(labrs_gen(d.get('location'),actor),202)
+            match=re.fullmatch(r'/api/lab-rs/jobs/([a-f0-9]{32})/(validate|apply)',path)
+            if method=='POST' and match:return self.response(labrs_validate(match[1],actor) if match[2]=='validate' else labrs_apply(match[1],d.get('confirmation'),actor),202)
+            if method=='POST' and path=='/api/lab-rs/rollback':return self.response(labrs_rollback(d.get('confirmation'),actor),202)
             match=re.fullmatch(r'/api/machines/([a-z0-9-]+)/(check|build)',path)
             if method=='POST' and match:
                 m=get_machine(match[1])
