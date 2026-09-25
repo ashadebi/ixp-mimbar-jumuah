@@ -1,0 +1,20 @@
+[Unit]
+Description=Mimbar email outbox worker
+After=network-online.target
+[Service]
+Type=simple
+User=ngadimin
+Group=ngadimin
+WorkingDirectory=/opt/arouterserver/dashboard
+EnvironmentFile=-/opt/ixp-mimbar-jumuah/deploy-stack/.env
+ExecStart=/usr/bin/python3 /opt/arouterserver/dashboard/email_worker.py
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/arouterserver/dashboard/data
+[Install]
+WantedBy=multi-user.target

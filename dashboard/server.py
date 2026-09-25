@@ -373,6 +373,28 @@ def summary():
     for m in machines: m['has_ssh_key'] = bool(m.pop('ssh_key', None))
     return {'locations':locs,'machines':machines,'jobs':query('SELECT id,machine,location,revision,machine_revision,status,created,log,sha256,validated_sha,validated_version FROM jobs ORDER BY created DESC LIMIT 30'),'events':query('SELECT * FROM events ORDER BY id DESC LIMIT 60'),'capabilities':capabilities()}
 
+def generate_member_draft(rid, actor):
+    req=query('SELECT * FROM member_requests WHERE id=?',(rid,),True)
+    if not req: raise Problem('Pengajuan tidak ditemukan.',404)
+    if req['status']!='approved': raise Problem('Hanya pengajuan yang sudah disetujui dapat dibuatkan draft.',409)
+    member=json.loads(req['data']); loc=str(member.get('location','')).upper()
+    if not re.fullmatch(r'[A-Z0-9-]+',loc): raise Problem('Lokasi tidak valid.',400)
+    root=DATA/'member-drafts'; root.mkdir(parents=True,exist_ok=True)
+    safe=rid+'_'+loc
+    out=root/(safe+'.yml'); backup=None
+    payload={'member_application': {'request_id':rid,'status':'approved','location':loc,'asn':int(member['asn']),'organization':str(member['organization']),'bandwidth':str(member.get('bandwidth','')),'prefixes':{'ipv4':list(member.get('prefix4',[])),'ipv6':list(member.get('prefix6',[]))},'peering':{'ipv4':str(member.get('approved_peering4','')),'ipv6':str(member.get('approved_peering6',''))},'as_sets':list(member.get('as_sets',[]))},'deployment':{'allow_deploy':False,'requires_manual_validation':True}}
+    raw=yaml.safe_dump(payload,sort_keys=False,allow_unicode=True)
+    lock= root/(safe+'.lock')
+    with open(lock,'a+') as lf:
+        import fcntl; fcntl.flock(lf,fcntl.LOCK_EX)
+        if out.exists():
+            old=out.read_bytes(); digest=hashlib.sha256(old).hexdigest()
+            if old.decode()==raw: return {'ok':True,'idempotent':True,'artifact_path':str(out),'sha256':digest,'status':'draft-ready'}
+            backup=root/(safe+'.'+datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'.bak'); backup.write_bytes(old)
+        tmp=out.with_suffix('.tmp'); tmp.write_text(raw,encoding='utf-8'); os.replace(tmp,out)
+    digest=hashlib.sha256(raw.encode()).hexdigest(); audit('member_draft','Draft YAML '+rid+' '+loc,actor)
+    return {'ok':True,'idempotent':False,'artifact_path':str(out),'backup_path':str(backup) if backup else None,'sha256':digest,'status':'draft-ready','next':'Tinjau YAML, validasi, lalu buat build dan deploy manual.'}
+
 def review_member(rid, data, actor):
     request=query('SELECT * FROM member_requests WHERE id=?',(rid,),True)
     if not request:raise Problem('Pengajuan tidak ditemukan.',404)
@@ -434,81 +456,56 @@ def web_application_to_member_data(row, extra=None):
     def split_prefixes(value):
         vals=[]
         for item in re.split(r'[\s,]+',str(value or '').strip()):
-            if item:
-                vals.append(str(ipaddress.ip_network(item,strict=False)))
+            if item and item != '-': vals.append(str(ipaddress.ip_network(item,strict=False)))
         return list(dict.fromkeys(vals))
-    as_sets=[]
-    for item in re.split(r'[\s,]+',str(extra.get('as_sets') or row.get('as_sets') or '').upper().strip()):
-        if item: as_sets.append(item)
-    return {
-        'location':row['location'],
-        'organization':row['organization'],
-        'asn':int(row['asn']),
-        'prefix4':split_prefixes(row.get('ipv4_prefixes')),
-        'prefix6':split_prefixes(row.get('ipv6_prefixes')),
-        'as_sets':list(dict.fromkeys(as_sets)),
-        'peering4':str(row.get('peering_ipv4') or ''),
-        'peering6':str(row.get('peering_ipv6') or ''),
-        'contact':str(extra.get('contact') or row.get('contact') or row['email']),
-        'email':row['email'],
-    }
+    return {'location':row['location'],'organization':row['organization'],'asn':int(row['asn']),'prefix4':split_prefixes(row.get('ipv4_prefixes')),'prefix6':split_prefixes(row.get('ipv6_prefixes')),'as_sets':[],'peering4':str(row.get('peering_ipv4') or ''),'peering6':str(row.get('peering_ipv6') or ''),'contact':str(extra.get('contact_name') or ''),'phone':str(extra.get('phone') or '').strip(),'email':row['email'],'notes':str(extra.get('notes') or '').strip(),'origin':'web'}
 
 
 def create_member_application(d):
-    asn=int(d.get('asn'))
+    try: asn=int(str(d.get('asn','')).strip().upper().removeprefix('AS'))
+    except (TypeError,ValueError): raise Problem('ASN harus berupa angka positif.')
     if not 1<=asn<=4294967295: raise Problem('ASN tidak valid.')
-    org=str(d.get('organization') or d.get('org') or '').strip()
-    email=str(d.get('email') or d.get('contact') or d.get('noc_email') or '').strip().lower()
-    loc=get_location(str(d.get('location','')).upper().strip())
-    if not 2<=len(org)<=160 or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',email): raise Problem('Data organisasi/email tidak valid.')
-    domain_part = email.split('@')[-1] if '@' in email else ''
-    if domain_part in ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com']: raise Problem('Domain email tidak diizinkan. Harap gunakan email domain resmi.')
-    p4=str(ipaddress.ip_address(d['peering_ipv4'])) if d.get('peering_ipv4') else ''
-    p6=str(ipaddress.ip_address(d['peering_ipv6'])) if d.get('peering_ipv6') else ''
-    if p4 and ipaddress.ip_address(p4).version!=4: raise Problem('IPv4 peering tidak valid.')
-    if p6 and ipaddress.ip_address(p6).version!=6: raise Problem('IPv6 peering tidak valid.')
+    org=str(d.get('organization') or '').strip(); contact=str(d.get('contact_name') or '').strip(); email=str(d.get('email') or '').strip().lower()
+    if not 2<=len(org)<=160 or not contact or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',email): raise Problem('Organisasi, nama kontak, dan email resmi wajib diisi.')
+    if email.rsplit('@',1)[-1] in {'gmail.com','yahoo.com','outlook.com','hotmail.com'}: raise Problem('Gunakan email domain resmi perusahaan; Gmail, Yahoo, Outlook, dan Hotmail tidak diizinkan.')
+    location=str(d.get('location') or '').upper().strip()
+    if location not in ('AG','SUB'): raise Problem('Pilih lokasi AG atau SUB.')
+    if len(contact)>160 or len(email)>254 or len(str(d.get('phone') or ''))>160 or len(str(d.get('notes') or ''))>2000: raise Problem('Isian kontak atau catatan terlalu panjang.')
+    loc=get_location(location) 
+
+    def parse_ip(key,version):
+        raw=str(d.get(key) or '').strip()
+        if not raw:return ''
+        try: ip=ipaddress.ip_address(raw)
+        except ValueError: raise Problem(f'{key} tidak valid.')
+        if ip.version!=version: raise Problem(f'{key} harus IPv{version}.')
+        return str(ip)
+    p4=parse_ip('peering_ipv4',4); p6=parse_ip('peering_ipv6',6)
+    if not p4 and not p6: raise Problem('Isi minimal satu IP peering IPv4 atau IPv6.')
+    existing={str(ipaddress.ip_address(p['ip'])) for lc in query('SELECT * FROM locations') for p in peers_for(lc)}
+    for pending in query("SELECT a.peering_ipv4,a.peering_ipv6 FROM member_applications a LEFT JOIN member_requests r ON r.application_id=a.id WHERE r.status IS NULL OR r.status!='rejected'"):
+        for value in (pending.get('peering_ipv4'),pending.get('peering_ipv6')):
+            if value: existing.add(str(ipaddress.ip_address(value)))
+    if (p4 and p4 in existing) or (p6 and p6 in existing): raise Problem('IP peering sudah digunakan pada data IXP atau pengajuan lain.')
     prefixes=[]
-    for key in ('ipv4_prefixes','ipv6_prefixes'):
-        raw=str(d.get(key,'')).replace(',', '\n')
+    for key,version in (('ipv4_prefixes',4),('ipv6_prefixes',6)):
         vals=[]
-        for x in raw.split():
-            net=ipaddress.ip_network(x,strict=False); vals.append(str(net))
-        prefixes.append('\n'.join(vals))
-    bw=str(d.get('bandwidth','')).strip()
-    if not re.fullmatch(r'[0-9]{1,5}\s*(M|G|T|Mbps|Gbps|Tbps)',bw,re.I): raise Problem('Bandwidth tidak valid.')
-    domain=clean_domain(d.get('domain'))
-    code='mimbar-'+secrets.token_hex(12); rid=secrets.token_hex(5)
-    tcode = str(secrets.randbelow(900000) + 100000)
-    created=time.time()
-    query('INSERT INTO member_applications(id,created,asn,organization,email,location,peering_ipv4,peering_ipv6,ipv4_prefixes,ipv6_prefixes,bandwidth,domain,pairing_code,telegram_code) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(rid,created,asn,org,email,loc['code'],p4,p6,prefixes[0],prefixes[1],bw,domain,code,tcode))
-    row={'id':rid,'created':created,'asn':asn,'organization':org,'email':email,'location':loc['code'],'peering_ipv4':p4,'peering_ipv6':p6,'ipv4_prefixes':prefixes[0],'ipv6_prefixes':prefixes[1],'bandwidth':bw,'domain':domain,'pairing_code':code,'telegram_code':tcode}
+        for x in str(d.get(key) or '').replace(',',' ').split():
+            if x=='-':continue
+            try: net=ipaddress.ip_network(x,strict=False)
+            except ValueError: raise Problem(f'{key} tidak valid.')
+            if net.version!=version: raise Problem(f'{key} harus berisi prefix IPv{version}.')
+            vals.append(str(net))
+        prefixes.append('\n'.join(dict.fromkeys(vals)))
+    domain=email.rsplit('@',1)[-1]; rid=secrets.token_hex(5); created=time.time(); code='mimbar-'+secrets.token_hex(12); tcode=str(secrets.randbelow(900000)+100000)
+    row={'id':rid,'created':created,'asn':asn,'organization':org,'email':email,'location':loc['code'],'peering_ipv4':p4,'peering_ipv6':p6,'ipv4_prefixes':prefixes[0],'ipv6_prefixes':prefixes[1],'bandwidth':'1G','domain':domain,'pairing_code':code,'telegram_code':tcode}
     member=web_application_to_member_data(row,d)
-    query('INSERT OR IGNORE INTO member_requests(id,chat_id,user_id,username,data,created,origin,application_id) VALUES(?,?,?,?,?,?,?,?)',(rid,None,None,'web',json.dumps(member),created,'web',rid))
+    with connect() as con:
+        con.execute('BEGIN IMMEDIATE')
+        con.execute('INSERT INTO member_applications(id,created,asn,organization,email,location,peering_ipv4,peering_ipv6,ipv4_prefixes,ipv6_prefixes,bandwidth,domain,pairing_code,telegram_code) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(rid,created,asn,org,email,loc['code'],p4,p6,prefixes[0],prefixes[1],'1G',domain,code,tcode))
+        con.execute('INSERT INTO member_requests(id,chat_id,user_id,username,data,created,origin,application_id) VALUES(?,?,?,?,?,?,?,?)',(rid,None,None,'web',json.dumps(member),created,'web',rid))
+    return {'id':rid,'status':'pending','message':'Pengajuan tersimpan dan menunggu tinjauan admin.'}
 
-    smtp_host = os.environ.get('MIMBAR_SMTP_HOST')
-    if smtp_host:
-        try:
-            import smtplib
-            from email.message import EmailMessage
-            msg = EmailMessage()
-            msg['Subject'] = 'Kode Pairing Telegram IXP'
-            msg['From'] = os.environ.get('MIMBAR_SMTP_FROM', 'no-reply@mimbar.ixp')
-            msg['To'] = email
-
-            msg.set_content(f'Kode pairing Telegram Anda adalah: {tcode}\n\nSilakan ketik /pairing {tcode} ke bot Telegram untuk mendapatkan notifikasi.')
-            smtp_port = int(os.environ.get('MIMBAR_SMTP_PORT', '587'))
-            with smtplib.SMTP(smtp_host, smtp_port) as s:
-                smtp_user = os.environ.get('MIMBAR_SMTP_USER')
-                smtp_pass = os.environ.get('MIMBAR_SMTP_PASS')
-                if smtp_user and smtp_pass:
-                    s.starttls()
-                    s.login(smtp_user, smtp_pass)
-                s.send_message(msg)
-        except Exception as e:
-            print(f'Gagal kirim SMTP: {e}')
-    else:
-        print(f'SMTP tidak dikonfigurasi. Kode pairing untuk {email}: {tcode}')
-    return {'id':rid,'pairing_code':code,'txt_name':'_arouteserver-pairing.'+domain,'instruction':'Publish DNS TXT with pairing_code, then ask admin to verify.'}
 
 def lookup_txt(name):
     if shutil.which('dig'):
@@ -617,24 +614,57 @@ def stats_hosts():
         GROUP BY s.id,s.name,n.name ORDER BY CASE WHEN COUNT(p.id)=0 THEN 1 ELSE 0 END,COUNT(p.id),n.name,s.name''')]
 
 def stats_public_overview(ports):
-    samples=[]
-    for p in ports:
-        for key in ('last_in_bps','last_out_bps'):
-            v=p.get(key)
-            if isinstance(v,(int,float)):
-                samples.append(v)
+    import glob, yaml
+    asns = set()
+    for p in glob.glob(str(SOURCE / 'arouteserver-*/clients.yml')):
+        try:
+            with open(p, 'r', encoding='utf-8') as f:
+                d = yaml.safe_load(f) or {}
+            for c in d.get('clients', []):
+                a = int(c.get('asn') or 0)
+                if a > 0: asns.add(a)
+        except Exception: pass
+
+    groups = [dict(g) for g in query('SELECT * FROM stats_public_groups WHERE enabled=1 ORDER BY id')]
+    peak_bps = None
+    for g in groups:
+        try:g['port_ids']=json.loads(g.get('port_ids') or '[]')
+        except Exception:g['port_ids']=[]
+        selected=_stats_group_ports(g,True)
+        if selected:
+            try:
+                refs = [(x['switch_id'],x['port_id']) for x in selected]
+                import rrd_manager
+                all_series = []
+                for sid, pid in refs:
+                    try:
+                        all_series.append(rrd_manager.fetch_rrd_data(sid, pid))
+                    except Exception: pass
+                if all_series:
+                    ts_sums = {}
+                    for series in all_series:
+                        for pt in series:
+                            if pt.get('in_bps') is not None and pt.get('out_bps') is not None:
+                                ts_sums[pt['timestamp']] = ts_sums.get(pt['timestamp'], 0) + max(pt['in_bps'], pt['out_bps'])
+                    if ts_sums:
+                        g_peak = max(ts_sums.values())
+                        if peak_bps is None or g_peak > peak_bps:
+                            peak_bps = g_peak
+            except Exception: pass
+
     return {
-        'peak_traffic_bps':max(samples) if samples else None,
-        'unique_member_asn':len({int(p['member_asn']) for p in ports if int(p.get('member_asn') or 0)>0}),
+        'peak_traffic_bps':peak_bps,
+        'unique_member_asn':len(asns),
         'bgp_sessions':None,
         'prefix_count':None,
         'sources':{
-            'peak_traffic':'RRD last in/out samples from published ports',
-            'unique_member_asn':'ports.member_asn from published ports',
+            'peak_traffic':'Actual peak sum over 48h from aggregate groups',
+            'unique_member_asn':'YAML clients.yml files',
             'bgp_sessions':'unavailable: no public/dashboard authoritative field found',
             'prefix_count':'unavailable: no public/dashboard authoritative field found'
         }
     }
+
 
 def get_stats_config(public_only=False, switch_id=None, hosts_only=False):
     hosts=stats_hosts()
@@ -1045,14 +1075,21 @@ def generate_job(jid,loc,m,actor):
         g,c = parsed(loc['general'],loc['clients'])
         g['cfg']['router_id'] = m['router_id']
         # Clone inputs, including custom templates. Never mutate the source archives.
-        for name in ['templates','cache']:
-            shutil.copytree(src/name,work/name)
+        shutil.copytree(src/'templates',work/'templates')
+        # Cache data is optional; generator still requires a writable directory.
+        if (src/'cache').is_dir():
+            shutil.copytree(src/'cache',work/'cache')
+        else:
+            (work/'cache').mkdir(mode=0o755)
         for name in ['bogons.yml','log.ini']:
             shutil.copy2(src/name,work/name)
         (work/'general.yml').write_text(yaml.safe_dump(g,sort_keys=False))
         (work/'clients.yml').write_text(loc['clients'])
         opts = yaml.safe_load((src/'arouteserver.yml').read_text()) or {}
         opts['cfg_dir'] = str(work)
+        opts['cache_dir'] = str(work/'cache')
+        opts['cfg_bogons'] = str(work/'bogons.yml')
+        opts['templates_dir'] = str(work/'templates')
         opts['check_new_release'] = False
         opts['bgpq3_path'] = str(ROOT/'tools/bgpq4/usr/bin/bgpq4') if (ROOT/'tools/bgpq4/usr/bin/bgpq4').exists() else (shutil.which('bgpq4') or shutil.which('bgpq3') or '/usr/bin/bgpq4')
         opts['bgpq3_timeout'] = 20
@@ -1276,9 +1313,9 @@ class Handler(BaseHTTPRequestHandler):
                 host=self.headers.get('Host','')
                 if origin and urlsplit(origin).netloc!=host: raise Problem('Origin tidak diizinkan.',403)
                 d=self.body()
-                if path in ['/api/setup','/api/login','/api/public/apply']:
+                if path in ['/api/setup','/api/login']:
                     return self.login(d,path=='/api/setup')
-                if path=='/api/member-applications':
+                if method=='POST' and path in ('/api/member-applications','/api/public/apply'):
                     return self.response(create_member_application(d),201)
             s=self.session()
             if method!='GET' and not hmac.compare_digest(self.headers.get('X-CSRF-Token',''),s['csrf']): raise Problem('Token sesi tidak cocok. Muat ulang halaman.',403)
@@ -1334,6 +1371,8 @@ class Handler(BaseHTTPRequestHandler):
                 if match:return self.response(get_job(match[1]))
             match=re.fullmatch(r'/api/members/([a-f0-9]{10})/review',path)
             if method=='POST' and match:return self.response(review_member(match[1],d,actor))
+            match=re.fullmatch(r'/api/members/([a-f0-9]{10})/generate-draft',path)
+            if method=='POST' and match:return self.response(generate_member_draft(match[1],actor),201)
             match=re.fullmatch(r'/api/member-applications/([a-f0-9]{10})/verify-pairing',path)
             if method=='POST' and match:return self.response(verify_pairing(match[1],actor))
             if method=='POST' and path=='/api/nodes':return self.response(create_node(d),201)

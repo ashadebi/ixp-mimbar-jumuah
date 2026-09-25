@@ -19,6 +19,24 @@ services:
     - SYSLOG_COLLECTOR_TOKEN=${SYSLOG_ANALYZER_TOKEN}
     networks:
     - mimbar-net
+  mimbar-telegram:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+    container_name: mimbar-telegram
+    user: 0:0
+    restart: unless-stopped
+    security_opt:
+    - no-new-privileges:true
+    command: ["python3", "/app/dashboard/telegram_bot.py", "--configure"]
+    volumes:
+    - ${MIMBAR_INSTALL_DIR:-/opt/arouterserver}:/app
+    - ${MIMBAR_DATA_DIR:-${MIMBAR_INSTALL_DIR:-/opt/arouterserver}/dashboard/data}:/data
+    environment:
+    - TZ=Asia/Jakarta
+    networks:
+    - mimbar-net
+
   syslog-analyzer:
     build:
       context: .
