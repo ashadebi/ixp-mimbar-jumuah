@@ -1,0 +1,18 @@
+# secrets & local config
+.env
+*.env
+!.env.example
+
+# backups & scratch
+*.bak
+*.bak*
+*.orig
+*.save
+*.newest
+
+# python
+__pycache__/
+*.pyc
+
+# runtime data (live DB, tokens, locks) — never commit
+data/

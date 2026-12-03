@@ -5,17 +5,15 @@ import re
 import secrets
 import time
 
-FIELDS = ['location', 'organization', 'asn', 'prefix4', 'prefix6', 'as_sets', 'peering4', 'peering6', 'contact', 'email']
-LABELS = ['Lokasi', 'Nama jaringan', 'ASN', 'Prefix IPv4', 'Prefix IPv6', 'IRR AS-SET', 'IP peering IPv4', 'IP peering IPv6', 'Nama PIC/NOC', 'Email NOC']
+FIELDS = ['location', 'organization', 'asn', 'prefix4', 'prefix6', 'as_sets', 'contact', 'email']
+LABELS = ['Lokasi', 'Nama jaringan', 'ASN', 'Prefix IPv4', 'Prefix IPv6', 'IRR AS-SET', 'Nama PIC/NOC', 'Email NOC']
 PROMPTS = [
     'Pilih lokasi IXP: {locations}. Ketik kode lokasinya.',
     'Apa nama perusahaan atau jaringan Anda? (2–120 karakter)',
     'Berapa ASN publik jaringan Anda? Contoh format: AS141134.',
-    'Kirim prefix IPv4 yang akan diumumkan dalam format CIDR. Pisahkan dengan spasi, koma, atau baris baru. Ketik - jika tidak ada. Ini prefix jaringan, bukan IP peering LAN.',
-    'Kirim prefix IPv6 yang akan diumumkan dalam format CIDR. Ketik - jika tidak ada. Minimal satu prefix IPv4 atau IPv6 wajib diisi.',
+    'Kirim prefix IPv4 milik jaringan Anda yang akan diumumkan dalam format CIDR. Pisahkan dengan spasi, koma, atau baris baru. Ketik - jika tidak ada. Ini prefix jaringan Anda, bukan IP peering LAN.',
+    'Kirim prefix IPv6 milik jaringan Anda yang akan diumumkan dalam format CIDR. Ketik - jika tidak ada. Minimal satu prefix IPv4 atau IPv6 wajib diisi.',
     'Kirim nama IRR AS-SET, misalnya AS-NAMAJARINGAN atau RADB::AS-NAMAJARINGAN. Pisahkan beberapa AS-SET dengan koma. Ketik - jika tidak ada; pencarian IRR menggunakan ASN.',
-    'Kirim IP peering LAN IPv4 yang sudah dialokasikan oleh IXP, tanpa /mask. Ketik - jika belum dialokasikan atau tidak digunakan. Jangan isi alamat prefix jaringan.',
-    'Kirim IP peering LAN IPv6 yang sudah dialokasikan oleh IXP, tanpa /mask. Ketik - jika belum dialokasikan atau tidak digunakan.',
     'Siapa nama PIC atau tim NOC yang dapat dihubungi?',
     'Apa alamat email NOC/kontak jaringan Anda?'
 ]
@@ -29,12 +27,23 @@ def init_db(connect):
         CREATE TABLE IF NOT EXISTS telegram_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS telegram_outbox(id INTEGER PRIMARY KEY,chat_id INTEGER NOT NULL,text TEXT NOT NULL,created REAL NOT NULL,sent REAL,attempts INTEGER NOT NULL DEFAULT 0,next_try REAL NOT NULL DEFAULT 0,error TEXT);
         ''')
+        c.executescript('''
+        CREATE TABLE IF NOT EXISTS email_outbox(
+            id INTEGER PRIMARY KEY, request_id TEXT NOT NULL, event TEXT NOT NULL,
+            recipient TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL,
+            created REAL NOT NULL, sent REAL, attempts INTEGER NOT NULL DEFAULT 0,
+            next_try REAL NOT NULL DEFAULT 0, error TEXT, UNIQUE(request_id,event));
+        ''')
         columns={r[1] for r in c.execute('PRAGMA table_info(member_requests)')}
         if 'origin' not in columns:
             c.execute("ALTER TABLE member_requests ADD COLUMN origin TEXT NOT NULL DEFAULT 'telegram'")
         if 'application_id' not in columns:
             c.execute('ALTER TABLE member_requests ADD COLUMN application_id TEXT')
-        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS member_pending ON member_requests(chat_id) WHERE status='pending' AND chat_id IS NOT NULL")
+        if 'deleted' not in columns:
+            c.execute('ALTER TABLE member_requests ADD COLUMN deleted REAL')
+        if 'deleted_by' not in columns:
+            c.execute('ALTER TABLE member_requests ADD COLUMN deleted_by TEXT')
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS member_pending ON member_requests(chat_id) WHERE status='pending' AND deleted IS NULL AND chat_id IS NOT NULL")
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS member_request_application ON member_requests(application_id) WHERE application_id IS NOT NULL")
 
 
@@ -187,7 +196,7 @@ class Conversation:
 
 def listing(connect):
     with connect() as c:
-        rows=[dict(r) for r in c.execute('SELECT * FROM member_requests ORDER BY created DESC LIMIT 200')]
+        rows=[dict(r) for r in c.execute('SELECT * FROM member_requests WHERE deleted IS NULL ORDER BY created DESC LIMIT 200')]
         for r in rows:r['data']=json.loads(r['data'])
         meta={r['key']:r['value'] for r in c.execute("SELECT * FROM telegram_meta WHERE key IN ('username','heartbeat','last_error')")}
         meta['online']=time.time()-float(meta.get('heartbeat',0))<90

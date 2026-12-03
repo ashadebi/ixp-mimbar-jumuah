@@ -41,6 +41,8 @@ def get_graph_time_range(query_string):
         st_utc = st - datetime.timedelta(hours=7)
         ed_utc = st_utc + datetime.timedelta(days=1)
         return str(int(st_utc.timestamp())), str(int(ed_utc.timestamp()))
+    elif r in ('48h', '7d', '30d', '365d'):
+        return f"-{r}", "now"
     return "-48h", "now"
 
 ROOT = Path(__file__).resolve().parent
@@ -374,7 +376,7 @@ def summary():
     return {'locations':locs,'machines':machines,'jobs':query('SELECT id,machine,location,revision,machine_revision,status,created,log,sha256,validated_sha,validated_version FROM jobs ORDER BY created DESC LIMIT 30'),'events':query('SELECT * FROM events ORDER BY id DESC LIMIT 60'),'capabilities':capabilities()}
 
 def generate_member_draft(rid, actor):
-    req=query('SELECT * FROM member_requests WHERE id=?',(rid,),True)
+    req=query('SELECT * FROM member_requests WHERE id=? AND deleted IS NULL',(rid,),True)
     if not req: raise Problem('Pengajuan tidak ditemukan.',404)
     if req['status']!='approved': raise Problem('Hanya pengajuan yang sudah disetujui dapat dibuatkan draft.',409)
     member=json.loads(req['data']); loc=str(member.get('location','')).upper()
@@ -395,15 +397,32 @@ def generate_member_draft(rid, actor):
     digest=hashlib.sha256(raw.encode()).hexdigest(); audit('member_draft','Draft YAML '+rid+' '+loc,actor)
     return {'ok':True,'idempotent':False,'artifact_path':str(out),'backup_path':str(backup) if backup else None,'sha256':digest,'status':'draft-ready','next':'Tinjau YAML, validasi, lalu buat build dan deploy manual.'}
 
+def delete_member(rid, actor):
+    with connect() as con:
+        con.execute('BEGIN IMMEDIATE')
+        req=con.execute('SELECT * FROM member_requests WHERE id=?',(rid,)).fetchone()
+        if not req: raise Problem('Pengajuan tidak ditemukan.',404)
+        if req['deleted'] is not None:
+            return {'ok':True,'status':'deleted','idempotent':True}
+        con.execute('UPDATE member_requests SET deleted=?,deleted_by=? WHERE id=?',(time.time(),actor,rid))
+        con.execute('INSERT INTO events(at,kind,detail,actor) VALUES(?,?,?,?)',(time.time(),'member','#'+rid+' disembunyikan dari daftar pengajuan.',actor))
+    return {'ok':True,'status':'deleted'}
+
+
 def review_member(rid, data, actor):
     request=query('SELECT * FROM member_requests WHERE id=?',(rid,),True)
     if not request:raise Problem('Pengajuan tidak ditemukan.',404)
-    if request['status']!='pending':raise Problem('Pengajuan sudah ditinjau.',409)
     action=data.get('decision')
     if action not in ('approve','reject'):raise Problem('Keputusan tidak valid.')
-    member=json.loads(request['data']);reason=str(data.get('reason','')).strip()
+    member=json.loads(request['data']);reason=data.get('reason','')
+    if not isinstance(reason,str):raise Problem('Catatan wajib berupa teks.')
     if len(reason)>1000:raise Problem('Catatan maksimal 1000 karakter.')
+    if any((ord(ch)<32 and ch not in '\n\t') or 127<=ord(ch)<=159 for ch in reason):raise Problem('Catatan mengandung karakter kontrol yang tidak diizinkan.')
+    reason=reason.strip()
     if action=='reject' and not reason:raise Problem('Isi alasan penolakan agar member dapat memperbaiki pengajuan.')
+    if request['status']=='rejected' and action=='reject' and request['reason']==reason:
+        return {'ok':True,'status':'rejected','idempotent':True}
+    if request['status']!='pending':raise Problem('Pengajuan sudah ditinjau.',409)
     clients=None;loc=None
     if action=='approve':
         if data.get('verified') is not True:raise Problem('Verifikasi kewenangan ASN/prefix dan alokasi IP peering terlebih dahulu.')
@@ -443,6 +462,13 @@ def review_member(rid, data, actor):
             message='Pengajuan #'+rid+(' diterima ke draft '+member['location']+'. Konfigurasi masih perlu build, validasi, dan deploy. Ini belum berarti sesi BGP aktif.' if loc else ' ditolak. Silakan perbaiki dan ajukan kembali melalui /daftar.')
             if reason:message+='\nCatatan admin: '+reason
             onboarding.enqueue(con,request['chat_id'],message)
+        elif request['origin']=='web' and status=='rejected':
+            recipient=onboarding.validate('email',member['email'],{},[])
+            if any(ord(ch)<32 or ord(ch)==127 for ch in recipient):raise Problem('Alamat email tidak valid.')
+            message=('Pengajuan member IXP #'+rid+' ditolak.\n\nCatatan admin:\n'+reason+
+                     '\n\nSilakan perbaiki data sesuai catatan admin dan ajukan kembali melalui formulir pendaftaran member. Penolakan ini tidak mengubah konfigurasi atau sesi BGP.')
+            con.execute('INSERT OR IGNORE INTO email_outbox(request_id,event,recipient,subject,body,created) VALUES(?,?,?,?,?,?)',
+                        (rid,'rejected',recipient,'Pengajuan member IXP ditolak',message,time.time()))
     return {'ok':True,'status':status}
 
 
@@ -465,7 +491,7 @@ def create_member_application(d):
     try: asn=int(str(d.get('asn','')).strip().upper().removeprefix('AS'))
     except (TypeError,ValueError): raise Problem('ASN harus berupa angka positif.')
     if not 1<=asn<=4294967295: raise Problem('ASN tidak valid.')
-    org=str(d.get('organization') or '').strip(); contact=str(d.get('contact_name') or '').strip(); email=str(d.get('email') or '').strip().lower()
+    org=str(d.get('organization') or '').strip(); contact=str(d.get('contact_name') or d.get('contact') or '').strip(); email=str(d.get('email') or '').strip().lower()
     if not 2<=len(org)<=160 or not contact or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',email): raise Problem('Organisasi, nama kontak, dan email resmi wajib diisi.')
     if email.rsplit('@',1)[-1] in {'gmail.com','yahoo.com','outlook.com','hotmail.com'}: raise Problem('Gunakan email domain resmi perusahaan; Gmail, Yahoo, Outlook, dan Hotmail tidak diizinkan.')
     location=str(d.get('location') or '').upper().strip()
@@ -480,13 +506,7 @@ def create_member_application(d):
         except ValueError: raise Problem(f'{key} tidak valid.')
         if ip.version!=version: raise Problem(f'{key} harus IPv{version}.')
         return str(ip)
-    p4=parse_ip('peering_ipv4',4); p6=parse_ip('peering_ipv6',6)
-    if not p4 and not p6: raise Problem('Isi minimal satu IP peering IPv4 atau IPv6.')
-    existing={str(ipaddress.ip_address(p['ip'])) for lc in query('SELECT * FROM locations') for p in peers_for(lc)}
-    for pending in query("SELECT a.peering_ipv4,a.peering_ipv6 FROM member_applications a LEFT JOIN member_requests r ON r.application_id=a.id WHERE r.status IS NULL OR r.status!='rejected'"):
-        for value in (pending.get('peering_ipv4'),pending.get('peering_ipv6')):
-            if value: existing.add(str(ipaddress.ip_address(value)))
-    if (p4 and p4 in existing) or (p6 and p6 in existing): raise Problem('IP peering sudah digunakan pada data IXP atau pengajuan lain.')
+    p4=''; p6=''
     prefixes=[]
     for key,version in (('ipv4_prefixes',4),('ipv6_prefixes',6)):
         vals=[]
@@ -599,11 +619,16 @@ def stats_ports_rows(public_only=False, switch_id=None):
             d['last_in_bps']=last['in_bps']; d['last_out_bps']=last['out_bps']
         except Exception:
             d['rrd_available']=False; d['last_in_bps']=d['last_out_bps']=None
+        try:
+            pkt=rrd_manager.fetch_packet_last(sid,pid)
+            d['last_nonunicast_pps']=pkt['total'] if pkt else 0
+        except Exception:
+            d['last_nonunicast_pps']=0
         out.append(d)
     return out
 
-def _stats_group_ports(group,public_only=True):
-    enabled=stats_ports_rows(public_only)
+def _stats_group_ports(group,public_only=True,ports=None):
+    enabled=ports if ports is not None else stats_ports_rows(public_only)
     byid={int(x['port_id']):x for x in enabled}
     ids=list(byid) if group.get('mode')=='all' else [int(x) for x in group.get('port_ids',[]) if int(x) in byid]
     return [byid[x] for x in dict.fromkeys(ids)]
@@ -626,11 +651,12 @@ def stats_public_overview(ports):
         except Exception: pass
 
     groups = [dict(g) for g in query('SELECT * FROM stats_public_groups WHERE enabled=1 ORDER BY id')]
-    peak_bps = None
+    peak_in_bps = None
+    peak_out_bps = None
     for g in groups:
         try:g['port_ids']=json.loads(g.get('port_ids') or '[]')
         except Exception:g['port_ids']=[]
-        selected=_stats_group_ports(g,True)
+        selected=_stats_group_ports(g,True,ports)
         if selected:
             try:
                 refs = [(x['switch_id'],x['port_id']) for x in selected]
@@ -641,24 +667,30 @@ def stats_public_overview(ports):
                         all_series.append(rrd_manager.fetch_rrd_data(sid, pid))
                     except Exception: pass
                 if all_series:
-                    ts_sums = {}
+                    ts_in, ts_out = {}, {}
                     for series in all_series:
                         for pt in series:
-                            if pt.get('in_bps') is not None and pt.get('out_bps') is not None:
-                                ts_sums[pt['timestamp']] = ts_sums.get(pt['timestamp'], 0) + max(pt['in_bps'], pt['out_bps'])
-                    if ts_sums:
-                        g_peak = max(ts_sums.values())
-                        if peak_bps is None or g_peak > peak_bps:
-                            peak_bps = g_peak
+                            if pt.get('in_bps') is not None:
+                                ts_in[pt['timestamp']] = ts_in.get(pt['timestamp'], 0) + pt['in_bps']
+                            if pt.get('out_bps') is not None:
+                                ts_out[pt['timestamp']] = ts_out.get(pt['timestamp'], 0) + pt['out_bps']
+                    if ts_in:
+                        _gi = max(ts_in.values())
+                        if peak_in_bps is None or _gi > peak_in_bps: peak_in_bps = _gi
+                    if ts_out:
+                        _go = max(ts_out.values())
+                        if peak_out_bps is None or _go > peak_out_bps: peak_out_bps = _go
             except Exception: pass
 
     return {
-        'peak_traffic_bps':peak_bps,
+        'peak_in_bps':peak_in_bps,
+        'peak_out_bps':peak_out_bps,
         'unique_member_asn':len(asns),
         'bgp_sessions':None,
         'prefix_count':None,
         'sources':{
-            'peak_traffic':'Actual peak sum over 48h from aggregate groups',
+            'peak_in_bps':'Actual peak download sum over 48h from aggregate groups',
+            'peak_out_bps':'Actual peak upload sum over 48h from aggregate groups',
             'unique_member_asn':'YAML clients.yml files',
             'bgp_sessions':'unavailable: no public/dashboard authoritative field found',
             'prefix_count':'unavailable: no public/dashboard authoritative field found'
@@ -666,7 +698,58 @@ def stats_public_overview(ports):
     }
 
 
+_stats_config_cache={}
+# SSE: version counter untuk notify perubahan config stats ke viewer publik
+_stats_config_version=0
+_stats_config_cond=threading.Condition()
+def notify_stats_config_changed():
+    global _stats_config_version
+    with _stats_config_cond:
+        _stats_config_version+=1
+        _stats_config_cond.notify_all()
+def serve_stats_events(handler):
+    """SSE stream: kirim event tiap config stats berubah. Long-lived GET."""
+    try:
+        handler.send_response(200)
+        handler.send_header('Content-Type','text/event-stream; charset=utf-8')
+        handler.send_header('Cache-Control','no-cache')
+        handler.send_header('Connection','keep-alive')
+        handler.send_header('X-Accel-Buffering','no')
+        handler.end_headers()
+    except (BrokenPipeError,ConnectionResetError):
+        return
+    last_seen=_stats_config_version
+    try:
+        handler.wfile.write(('data: {"type":"hello","version":%d}' % last_seen + "\n\n").encode())
+        handler.wfile.flush()
+        while True:
+            with _stats_config_cond:
+                _stats_config_cond.wait(timeout=25)
+                cur=_stats_config_version
+            if cur!=last_seen:
+                last_seen=cur
+                handler.wfile.write(('data: {"type":"config-changed","version":%d}' % cur + "\n\n").encode())
+                handler.wfile.flush()
+            else:
+                handler.wfile.write(b': ping\n\n')
+                handler.wfile.flush()
+    except (BrokenPipeError,ConnectionResetError):
+        pass
 def get_stats_config(public_only=False, switch_id=None, hosts_only=False):
+    """Cached wrapper: RRD-backed data changes slowly (SNMP every 5min), 60s TTL is safe."""
+    import time as _t
+    key=(bool(public_only),switch_id,hosts_only)
+    ent=_stats_config_cache.get(key)
+    if ent and _t.time()-ent[0] < 60:
+        return ent[1]
+    result=_get_stats_config_inner(public_only,switch_id,hosts_only)
+    _stats_config_cache[key]=(_t.time(),result)
+    # keep cache small
+    if len(_stats_config_cache)>32:
+        _stats_config_cache.pop(next(iter(_stats_config_cache)))
+    return result
+
+def _get_stats_config_inner(public_only=False, switch_id=None, hosts_only=False):
     hosts=stats_hosts()
     if hosts_only: return {'hosts':hosts,'ports':[],'groups':[],'public_url':'https://stats-dev.ji.iix.net.id/'}
     ports=stats_ports_rows(public_only, switch_id)
@@ -674,7 +757,7 @@ def get_stats_config(public_only=False, switch_id=None, hosts_only=False):
     for g in groups:
         try:g['port_ids']=json.loads(g.get('port_ids') or '[]')
         except Exception:g['port_ids']=[]
-        selected=_stats_group_ports(g,public_only)
+        selected=_stats_group_ports(g,public_only,ports)
         g['aggregate']={'port_ids':[x['port_id'] for x in selected],
                         'in_bps':sum(x['last_in_bps'] for x in selected) if selected and all(x['last_in_bps'] is not None for x in selected) else None,
                         'out_bps':sum(x['last_out_bps'] for x in selected) if selected and all(x['last_out_bps'] is not None for x in selected) else None,
@@ -713,6 +796,8 @@ def save_stats_config(d,actor='system'):
             ids=list(dict.fromkeys(int(x) for x in raw if int(x) in valid))
             query('INSERT INTO stats_public_groups(name,mode,port_ids,enabled) VALUES(?,?,?,?)',(name,mode,json.dumps(ids),1 if g.get('enabled',True) else 0))
     audit('stats','Pengaturan Stats/Graph diperbarui.',actor)
+    _stats_config_cache.clear()
+    notify_stats_config_changed()
     return {'ok':True}
 
 def sync_ipam_yaml():
@@ -1048,7 +1133,7 @@ def labrs_validate(i,actor):
  except Exception as e:j.update(status="validation_failed",log=str(e));labrs_save(j)
  return {"id":i}
 def labrs_status(actor):
- m=labrs_machine();out=run(labrs_ssh_args(m)+["sudo -n /usr/local/sbin/mimbar-deploy status; python3 -c \"import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:29184/status',timeout=5).read().decode())\""],timeout=30);audit("lab_rs_status","Status Lab RS rs-dev diperiksa",actor);return {"output":out,"birdwatcher":"http://rs-dev:29184/status","alice_lg":"/alice-lg/rs-dev"}
+ m=labrs_machine();out=run(labrs_ssh_args(m)+["sudo -n /usr/local/sbin/mimbar-deploy status; python3 -c \"import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:29184/status',timeout=5).read().decode())\""],timeout=30);audit("lab_rs_status","Status Lab RS rs-dev diperiksa",actor);return {"output":out,"birdwatcher":"http://rs-dev:29184/status","alice_lg":"https://alice-lg.ji.iix.net.id/"}
 def labrs_apply(i,confirmation,actor):
  j=labrs_get(i)
  if confirmation!=LAB_RS_CONFIRMATION:raise Problem("Konfirmasi harus tepat: "+LAB_RS_CONFIRMATION,409)
@@ -1289,6 +1374,7 @@ class Handler(BaseHTTPRequestHandler):
                 if path not in files: raise Problem('Tidak ditemukan.',404)
                 p=ROOT/'dist'/files[path]
                 return self.response(p.read_bytes(),ctype=mimetypes.guess_type(str(p))[0]+'; charset=utf-8')
+            if method=='GET' and path=='/api/public/stats/events':return serve_stats_events(self)
             if method=='GET' and path=='/api/public/stats':return self.response(get_stats_config(True))
             match=re.fullmatch(r'/api/public/stats/groups/(\d+)/graph',path)
             if method=='GET' and match:
@@ -1303,6 +1389,14 @@ class Handler(BaseHTTPRequestHandler):
                 title=(f"AS{row['member_asn']} {row['member_name']} — {row['switch_name']} {row['port_number']}" if row['member_asn'] else f"Utilisasi Port {row['switch_name']} {row['port_number']} {row['description'] or ''}").strip()
                 start, end = get_graph_time_range(urlsplit(self.path).query)
                 return self.response(rrd_manager.generate_graph_png(row['switch_id'],pid,start=start,end=end,title=title),ctype='image/png')
+            match=re.fullmatch(r'/api/public/stats/ports/(\d+)/packet-graph',path)
+            if match:
+                pid=int(match[1])
+                row=query('''SELECT p.switch_id,p.member_asn,p.port_number,p.description,s.name switch_name,COALESCE(i.member_name,m.name,'') member_name FROM ports p JOIN switches s ON s.id=p.switch_id JOIN stats_public_ports sp ON sp.port_id=p.id AND sp.enabled=1 LEFT JOIN ipam_addresses i ON i.port_id=p.id LEFT JOIN iixji_members m ON m.asn=p.member_asn WHERE p.id=?''',(pid,),one=True)
+                if not row: raise Problem('Port tidak dipublikasikan.',404)
+                title=(f"Paket AS{row['member_asn']} {row['member_name']} \u2014 {row['switch_name']} {row['port_number']}" if row['member_asn'] else f"Paket Port {row['switch_name']} {row['port_number']} {row['description'] or ''}").strip()
+                start, end = get_graph_time_range(urlsplit(self.path).query)
+                return self.response(rrd_manager.generate_packet_graph_png(row['switch_id'],pid,start=start,end=end,title=title),ctype='image/png')
             if method=='GET' and path=='/api/session':
                 s=self.session(False);u=query('SELECT 1 FROM users LIMIT 1',one=True)
                 return self.response({'setup':not bool(u),'user':s['name'] if s else None,'role':s['role'] if s else None,'csrf':s['csrf'] if s else None})
@@ -1323,7 +1417,7 @@ class Handler(BaseHTTPRequestHandler):
             
             if method=='GET':
                 if path=='/api/state':return self.response(summary())
-                if path=='/api/lab-rs':return self.response({'target':'rs-dev','confirmation':LAB_RS_CONFIRMATION,'birdwatcher':'http://rs-dev:29184/status','alice_lg':'/alice-lg/rs-dev','locations':[{'code':x['code'],'name':x['name']} for x in query('SELECT code,name FROM locations ORDER BY code')],'jobs':sorted([json.loads(x.read_text()) for x in labrs_dir().glob('*.json')],key=lambda x:x.get('created',0),reverse=True)})
+                if path=='/api/lab-rs':return self.response({'target':'rs-dev','confirmation':LAB_RS_CONFIRMATION,'birdwatcher':'http://rs-dev:29184/status','alice_lg':'https://alice-lg.ji.iix.net.id/','locations':[{'code':x['code'],'name':x['name']} for x in query('SELECT code,name FROM locations ORDER BY code')],'jobs':sorted([json.loads(x.read_text()) for x in labrs_dir().glob('*.json')],key=lambda x:x.get('created',0),reverse=True)})
                 if path=='/api/lab-rs/status':return self.response(labrs_status(actor))
                 match=re.fullmatch(r'/api/lab-rs/jobs/([a-f0-9]{32})',path)
                 if match:return self.response(labrs_get(match[1]))
@@ -1344,6 +1438,15 @@ class Handler(BaseHTTPRequestHandler):
                     title=(f"AS{row['member_asn']} {row['member_name']} — {row['switch_name']} {row['port_number']}" if row['member_asn'] else f"Utilisasi Port {row['switch_name']} {row['port_number']} {row['description'] or ''}").strip()
                     start, end = get_graph_time_range(urlsplit(self.path).query)
                     return self.response(rrd_manager.generate_graph_png(sid,pid,start=start,end=end,title=title),ctype='image/png')
+                match=re.fullmatch(r'/api/switches/(\d+)/ports/(\d+)/packet-graph',path)
+                if match:
+                    sid,pid=int(match[1]),int(match[2])
+                    port=query('SELECT 1 FROM ports WHERE id=? AND switch_id=?',(pid,sid),one=True)
+                    if not port: raise Problem('Port tidak ditemukan.',404)
+                    row=query('''SELECT p.member_asn,p.port_number,p.description,s.name switch_name,COALESCE(i.member_name,m.name,'') member_name FROM ports p JOIN switches s ON s.id=p.switch_id LEFT JOIN ipam_addresses i ON i.port_id=p.id LEFT JOIN iixji_members m ON m.asn=p.member_asn WHERE p.id=? AND p.switch_id=?''',(pid,sid),one=True)
+                    title=(f"Paket AS{row['member_asn']} {row['member_name']} \u2014 {row['switch_name']} {row['port_number']}" if row['member_asn'] else f"Paket Port {row['switch_name']} {row['port_number']} {row['description'] or ''}").strip()
+                    start, end = get_graph_time_range(urlsplit(self.path).query)
+                    return self.response(rrd_manager.generate_packet_graph_png(sid,pid,start=start,end=end,title=title),ctype='image/png')
                 if path.startswith('/api/syslog'): return syslog_proxy(self, path)
                 if path=='/api/iixji-members':return self.response(list_iixji_members())
                 if path=='/api/ixf.json':return self.response(ixf_export())
@@ -1373,6 +1476,8 @@ class Handler(BaseHTTPRequestHandler):
             if method=='POST' and match:return self.response(review_member(match[1],d,actor))
             match=re.fullmatch(r'/api/members/([a-f0-9]{10})/generate-draft',path)
             if method=='POST' and match:return self.response(generate_member_draft(match[1],actor),201)
+            match=re.fullmatch(r'/api/members/([a-f0-9]{10})',path)
+            if method=='DELETE' and match:return self.response(delete_member(match[1],actor))
             match=re.fullmatch(r'/api/member-applications/([a-f0-9]{10})/verify-pairing',path)
             if method=='POST' and match:return self.response(verify_pairing(match[1],actor))
             if method=='POST' and path=='/api/nodes':return self.response(create_node(d),201)

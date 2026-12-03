@@ -17,7 +17,12 @@ def handle(raw,ip):
  now=time.time(); b=RATE.setdefault(ip,[]); b[:]=[x for x in b if now-x<1]
  if len(b)>200: return
  b.append(now)
- p=parse(raw,ip); p['source_ip']=ip; p['vendor']=oui.vendor(p.get('mac')) if p.get('mac') else 'Unknown'
+ p=parse(raw,ip); p['source_ip']=ip
+ # vendor: utamakan deteksi parser (dari pola pesan); OUI hanya cadangan
+ vp=(p.get('vendor') or '').strip()
+ if not vp or vp=='Unknown':
+  vp=oui.vendor(p.get('mac')) if p.get('mac') else 'Unknown'
+ p['vendor']=vp
  ev=detect(p); store.add(p,ev,correlate)
 class UDP(socketserver.BaseRequestHandler):
  def handle(self): handle(self.request[0].decode('utf-8','replace'), self.client_address[0])
