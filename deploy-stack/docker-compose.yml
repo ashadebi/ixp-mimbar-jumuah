@@ -15,10 +15,12 @@ services:
     - /var/run/docker.sock:/var/run/docker.sock
     environment:
     - TZ=Asia/Jakarta
+    - PEERINGDB_API_KEY=${PEERINGDB_API_KEY:-}
     - SYSLOG_COLLECTOR_URL=http://syslog-analyzer:5514
     - SYSLOG_COLLECTOR_TOKEN=${SYSLOG_ANALYZER_TOKEN}
     networks:
-    - mimbar-net
+      mimbar-net:
+        ipv4_address: 172.19.0.3
   mimbar-telegram:
     build:
       context: .
@@ -35,7 +37,8 @@ services:
     environment:
     - TZ=Asia/Jakarta
     networks:
-    - mimbar-net
+      mimbar-net:
+        ipv4_address: 172.19.0.4
 
   syslog-analyzer:
     build:
@@ -51,6 +54,7 @@ services:
     - /opt/arouterserver/syslog-analyzer/data:/app/data
     environment:
     - TZ=Asia/Jakarta
+    - DATA_DIR=/app/data
     - SYSLOG_BIND_HOST=0.0.0.0
     - SYSLOG_UDP_PORT=514
     - SYSLOG_TCP_PORT=514
@@ -58,7 +62,8 @@ services:
     - SYSLOG_DB_PATH=/app/data/syslog.db
     - SYSLOG_ANALYZER_TOKEN=${SYSLOG_ANALYZER_TOKEN}
     networks:
-    - mimbar-net
+      mimbar-net:
+        ipv4_address: 172.19.0.5
   alice-lg:
     image: ghcr.io/alice-lg/alice-lg:6.1.0
     container_name: alice-lg
@@ -71,7 +76,8 @@ services:
     environment:
     - TZ=Asia/Jakarta
     networks:
-    - mimbar-net
+      mimbar-net:
+        ipv4_address: 172.19.0.6
   stats-viewer:
     image: nginx:alpine
     container_name: stats-viewer
@@ -84,7 +90,8 @@ services:
     environment:
     - TZ=Asia/Jakarta
     networks:
-    - mimbar-net
+      mimbar-net:
+        ipv4_address: 172.19.0.2
   rs-dev:
     image: mimbar-rs-dev:latest
     container_name: rs-dev
@@ -100,7 +107,8 @@ services:
     - /opt/arouterserver/rs-dev/sshd/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key:ro
     - /opt/arouterserver/rs-dev/sshd/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub:ro
     networks:
-    - mimbar-net
+      mimbar-net:
+        ipv4_address: 172.19.0.7
 networks:
   mimbar-net:
     name: deploy-stack_mimbar-net
