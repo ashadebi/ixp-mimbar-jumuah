@@ -1,0 +1,1684 @@
+[
+    {
+        "Id": "90f102d83830a121c351fef428d2688a2a24ee3161c4c7617462b422a2fccb61",
+        "Created": "2026-10-20T12:43:29.168141477Z",
+        "Path": "python3",
+        "Args": [
+            "/app/dashboard/telegram_bot.py",
+            "--configure"
+        ],
+        "State": {
+            "Status": "running",
+            "Running": true,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 259204,
+            "ExitCode": 0,
+            "Error": "",
+            "StartedAt": "2026-10-20T13:07:13.395096156Z",
+            "FinishedAt": "2026-10-20T13:07:12.63179426Z"
+        },
+        "Image": "sha256:a29370156395a889c891a7ca0fc1841ed3382b604d89d45084e09df645c7aa36",
+        "ResolvConfPath": "/var/lib/docker/containers/90f102d83830a121c351fef428d2688a2a24ee3161c4c7617462b422a2fccb61/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/90f102d83830a121c351fef428d2688a2a24ee3161c4c7617462b422a2fccb61/hostname",
+        "HostsPath": "/var/lib/docker/containers/90f102d83830a121c351fef428d2688a2a24ee3161c4c7617462b422a2fccb61/hosts",
+        "LogPath": "/var/lib/docker/containers/90f102d83830a121c351fef428d2688a2a24ee3161c4c7617462b422a2fccb61/90f102d83830a121c351fef428d2688a2a24ee3161c4c7617462b422a2fccb61-json.log",
+        "Name": "/mimbar-telegram",
+        "RestartCount": 0,
+        "Driver": "overlay2",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "docker-default",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": [
+                "/opt/arouterserver/dashboard/data:/data:rw",
+                "/opt/arouterserver:/app:rw"
+            ],
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "json-file",
+                "Config": {}
+            },
+            "NetworkMode": "deploy-stack_mimbar-net",
+            "PortBindings": {},
+            "RestartPolicy": {
+                "Name": "unless-stopped",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": null,
+            "CgroupnsMode": "private",
+            "Dns": null,
+            "DnsOptions": null,
+            "DnsSearch": null,
+            "ExtraHosts": [],
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": false,
+            "SecurityOpt": [
+                "no-new-privileges:true"
+            ],
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 67108864,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 0,
+            "NanoCpus": 0,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": null,
+            "BlkioDeviceReadBps": null,
+            "BlkioDeviceWriteBps": null,
+            "BlkioDeviceReadIOps": null,
+            "BlkioDeviceWriteIOps": null,
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": null,
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "MemoryReservation": 0,
+            "MemorySwap": 0,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": null,
+            "Ulimits": null,
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "MaskedPaths": [
+                "/proc/asound",
+                "/proc/acpi",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/sys/firmware",
+                "/sys/devices/virtual/powercap"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "GraphDriver": {
+            "Data": {
+                "LowerDir": "/var/lib/docker/overlay2/46b4409c7c96f3846ad273ae561f2f699f156f1781644241eb1cf0c3876d28be-init/diff:/var/lib/docker/overlay2/cqopcyd10vcwak4l4njrzs86x/diff:/var/lib/docker/overlay2/k5nw3ptje3a4x83jvwo9zzzbe/diff:/var/lib/docker/overlay2/7s5dlx8l84xtnxqhwu0cvrq35/diff:/var/lib/docker/overlay2/i1ymzb48ygnem3bizmyluxnvk/diff:/var/lib/docker/overlay2/q0dwmog0vcy7ietgeugwstcof/diff:/var/lib/docker/overlay2/pz0t3dydo1sc2d8lyn9b9jnaw/diff:/var/lib/docker/overlay2/p15z3r7xjnjaf9j3spkrmogu9/diff:/var/lib/docker/overlay2/nn37oeotwudic6vlx2jra4d0b/diff:/var/lib/docker/overlay2/54e6eb4ff985f8335824e99c24c5fd203dbf0fc9fb137a17c65e37e4ebc5252f/diff:/var/lib/docker/overlay2/a7cf6dbe6e7b640b6bb0f0ee24626b1ad533adbedbc6eae9dbf7b7c06b895e59/diff:/var/lib/docker/overlay2/0b4fae377be1dee7d11119311d49329f6bf13640a6321b3e8394df870be3cf68/diff:/var/lib/docker/overlay2/c6d9f428ba482b405cbe9f457f4717f5fd5c5f6367eb54d8e919e60baa16772d/diff",
+                "MergedDir": "/var/lib/docker/overlay2/46b4409c7c96f3846ad273ae561f2f699f156f1781644241eb1cf0c3876d28be/merged",
+                "UpperDir": "/var/lib/docker/overlay2/46b4409c7c96f3846ad273ae561f2f699f156f1781644241eb1cf0c3876d28be/diff",
+                "WorkDir": "/var/lib/docker/overlay2/46b4409c7c96f3846ad273ae561f2f699f156f1781644241eb1cf0c3876d28be/work"
+            },
+            "Name": "overlay2"
+        },
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/dashboard/data",
+                "Destination": "/data",
+                "Mode": "rw",
+                "RW": true,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver",
+                "Destination": "/app",
+                "Mode": "rw",
+                "RW": true,
+                "Propagation": "rprivate"
+            }
+        ],
+        "Config": {
+            "Hostname": "90f102d83830",
+            "Domainname": "",
+            "User": "0:0",
+            "AttachStdin": false,
+            "AttachStdout": true,
+            "AttachStderr": true,
+            "ExposedPorts": {
+                "8989/tcp": {}
+            },
+            "Tty": false,
+            "OpenStdin": false,
+            "StdinOnce": false,
+            "Env": [
+                "TZ=Asia/Jakarta",
+                "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "LANG=C.UTF-8",
+                "GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+                "PYTHON_VERSION=3.12.15",
+                "PYTHON_SHA256=c2c4321961fab0fb999d66e0cecf521c2ab3994c7992873ea99e306c1094fd5a",
+                "PYTHONUNBUFFERED=1",
+                "PYTHONDONTWRITEBYTECODE=1",
+                "MIMBAR_DATA=/data",
+                "MIMBAR_SOURCE=/app",
+                "MIMBAR_VALIDATOR=disabled",
+                "MIMBAR_ALLOW_DEPLOY=0"
+            ],
+            "Cmd": [
+                "python3",
+                "/app/dashboard/telegram_bot.py",
+                "--configure"
+            ],
+            "Image": "deploy-stack-mimbar-telegram",
+            "Volumes": null,
+            "WorkingDir": "/app/dashboard",
+            "Entrypoint": null,
+            "OnBuild": null,
+            "Labels": {
+                "com.docker.compose.config-hash": "7224d639a154ad40fdd59ef8e3172ce90503584fe4bc42310e2960630cd3b81c",
+                "com.docker.compose.container-number": "1",
+                "com.docker.compose.depends_on": "",
+                "com.docker.compose.image": "sha256:a29370156395a889c891a7ca0fc1841ed3382b604d89d45084e09df645c7aa36",
+                "com.docker.compose.oneoff": "False",
+                "com.docker.compose.project": "deploy-stack",
+                "com.docker.compose.project.config_files": "/opt/ixp-mimbar-jumuah/deploy-stack/docker-compose.yml",
+                "com.docker.compose.project.working_dir": "/opt/ixp-mimbar-jumuah/deploy-stack",
+                "com.docker.compose.replace": "f8f7b40d55945d6900042d3fc85b9cf8ed80f0113833853dfedf79463fa04183",
+                "com.docker.compose.service": "mimbar-telegram",
+                "com.docker.compose.version": "2.26.1"
+            }
+        },
+        "NetworkSettings": {
+            "Bridge": "",
+            "SandboxID": "2e9b17d4c03f76416574e14efcb3df795eb047983d037be6cd36c990192f1d49",
+            "SandboxKey": "/var/run/docker/netns/2e9b17d4c03f",
+            "Ports": {
+                "8989/tcp": null
+            },
+            "HairpinMode": false,
+            "LinkLocalIPv6Address": "",
+            "LinkLocalIPv6PrefixLen": 0,
+            "SecondaryIPAddresses": null,
+            "SecondaryIPv6Addresses": null,
+            "EndpointID": "",
+            "Gateway": "",
+            "GlobalIPv6Address": "",
+            "GlobalIPv6PrefixLen": 0,
+            "IPAddress": "",
+            "IPPrefixLen": 0,
+            "IPv6Gateway": "",
+            "MacAddress": "",
+            "Networks": {
+                "deploy-stack_mimbar-net": {
+                    "IPAMConfig": null,
+                    "Links": null,
+                    "Aliases": [
+                        "mimbar-telegram",
+                        "mimbar-telegram"
+                    ],
+                    "MacAddress": "02:42:ac:13:00:04",
+                    "NetworkID": "9332bdb731453760cec4572d34c7d977bc2a219e8bf9c3b9ffde8f89d6113563",
+                    "EndpointID": "d4be63cc2e7821a11100c8ac5c40d38d0e1cbfb3f7b832669da90d89b8fd26a3",
+                    "Gateway": "172.19.0.1",
+                    "IPAddress": "172.19.0.4",
+                    "IPPrefixLen": 16,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DriverOpts": null,
+                    "DNSNames": [
+                        "mimbar-telegram",
+                        "90f102d83830"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "Id": "3c3439e9b96988b20c94ea49a8385d39c5e14d0536f580f31a9d6b11b74ad53c",
+        "Created": "2026-10-20T12:43:29.167809227Z",
+        "Path": "python",
+        "Args": [
+            "server.py",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "8989"
+        ],
+        "State": {
+            "Status": "running",
+            "Running": true,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 299223,
+            "ExitCode": 0,
+            "Error": "",
+            "StartedAt": "2026-10-20T15:55:45.767484971Z",
+            "FinishedAt": "2026-10-20T15:55:44.916898278Z"
+        },
+        "Image": "sha256:d94f2df7cf059313fae648831482aa48b5137f1736f0c0b550760dd34c75f7ca",
+        "ResolvConfPath": "/var/lib/docker/containers/3c3439e9b96988b20c94ea49a8385d39c5e14d0536f580f31a9d6b11b74ad53c/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/3c3439e9b96988b20c94ea49a8385d39c5e14d0536f580f31a9d6b11b74ad53c/hostname",
+        "HostsPath": "/var/lib/docker/containers/3c3439e9b96988b20c94ea49a8385d39c5e14d0536f580f31a9d6b11b74ad53c/hosts",
+        "LogPath": "/var/lib/docker/containers/3c3439e9b96988b20c94ea49a8385d39c5e14d0536f580f31a9d6b11b74ad53c/3c3439e9b96988b20c94ea49a8385d39c5e14d0536f580f31a9d6b11b74ad53c-json.log",
+        "Name": "/arouterserver-dashboard",
+        "RestartCount": 0,
+        "Driver": "overlay2",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "docker-default",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": [
+                "/opt/arouterserver:/app:rw",
+                "/opt/arouterserver/dashboard/data:/data:rw",
+                "/var/run/docker.sock:/var/run/docker.sock:rw"
+            ],
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "json-file",
+                "Config": {}
+            },
+            "NetworkMode": "deploy-stack_mimbar-net",
+            "PortBindings": {
+                "8989/tcp": [
+                    {
+                        "HostIp": "",
+                        "HostPort": "8989"
+                    }
+                ]
+            },
+            "RestartPolicy": {
+                "Name": "unless-stopped",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": null,
+            "CgroupnsMode": "private",
+            "Dns": null,
+            "DnsOptions": null,
+            "DnsSearch": null,
+            "ExtraHosts": [],
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": false,
+            "SecurityOpt": null,
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 67108864,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 0,
+            "NanoCpus": 0,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": null,
+            "BlkioDeviceReadBps": null,
+            "BlkioDeviceWriteBps": null,
+            "BlkioDeviceReadIOps": null,
+            "BlkioDeviceWriteIOps": null,
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": null,
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "MemoryReservation": 0,
+            "MemorySwap": 0,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": null,
+            "Ulimits": null,
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "MaskedPaths": [
+                "/proc/asound",
+                "/proc/acpi",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/sys/firmware",
+                "/sys/devices/virtual/powercap"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "GraphDriver": {
+            "Data": {
+                "LowerDir": "/var/lib/docker/overlay2/347a8d5dfe5d47457020a93e0e02c79be187346c7e076077ab2d0c6a71e288b0-init/diff:/var/lib/docker/overlay2/cqopcyd10vcwak4l4njrzs86x/diff:/var/lib/docker/overlay2/k5nw3ptje3a4x83jvwo9zzzbe/diff:/var/lib/docker/overlay2/7s5dlx8l84xtnxqhwu0cvrq35/diff:/var/lib/docker/overlay2/i1ymzb48ygnem3bizmyluxnvk/diff:/var/lib/docker/overlay2/q0dwmog0vcy7ietgeugwstcof/diff:/var/lib/docker/overlay2/pz0t3dydo1sc2d8lyn9b9jnaw/diff:/var/lib/docker/overlay2/p15z3r7xjnjaf9j3spkrmogu9/diff:/var/lib/docker/overlay2/nn37oeotwudic6vlx2jra4d0b/diff:/var/lib/docker/overlay2/54e6eb4ff985f8335824e99c24c5fd203dbf0fc9fb137a17c65e37e4ebc5252f/diff:/var/lib/docker/overlay2/a7cf6dbe6e7b640b6bb0f0ee24626b1ad533adbedbc6eae9dbf7b7c06b895e59/diff:/var/lib/docker/overlay2/0b4fae377be1dee7d11119311d49329f6bf13640a6321b3e8394df870be3cf68/diff:/var/lib/docker/overlay2/c6d9f428ba482b405cbe9f457f4717f5fd5c5f6367eb54d8e919e60baa16772d/diff",
+                "MergedDir": "/var/lib/docker/overlay2/347a8d5dfe5d47457020a93e0e02c79be187346c7e076077ab2d0c6a71e288b0/merged",
+                "UpperDir": "/var/lib/docker/overlay2/347a8d5dfe5d47457020a93e0e02c79be187346c7e076077ab2d0c6a71e288b0/diff",
+                "WorkDir": "/var/lib/docker/overlay2/347a8d5dfe5d47457020a93e0e02c79be187346c7e076077ab2d0c6a71e288b0/work"
+            },
+            "Name": "overlay2"
+        },
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/dashboard/data",
+                "Destination": "/data",
+                "Mode": "rw",
+                "RW": true,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/var/run/docker.sock",
+                "Destination": "/var/run/docker.sock",
+                "Mode": "rw",
+                "RW": true,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver",
+                "Destination": "/app",
+                "Mode": "rw",
+                "RW": true,
+                "Propagation": "rprivate"
+            }
+        ],
+        "Config": {
+            "Hostname": "3c3439e9b969",
+            "Domainname": "",
+            "User": "0:0",
+            "AttachStdin": false,
+            "AttachStdout": true,
+            "AttachStderr": true,
+            "ExposedPorts": {
+                "8989/tcp": {}
+            },
+            "Tty": false,
+            "OpenStdin": false,
+            "StdinOnce": false,
+            "Env": [
+                "TZ=Asia/Jakarta",
+                "PEERINGDB_API_KEY=nH9u92uu.fLfJxQTIv279SDPYGx5iWNkBp0wrEPMi",
+                "SYSLOG_COLLECTOR_URL=http://syslog-analyzer:5514",
+                "SYSLOG_COLLECTOR_TOKEN=NlOce3DrbuqnRnp0b7040Ls-7-8iSvV-QqcZ0cx5ztRsq96vtAMRW0KgTpxUfZCl",
+                "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "LANG=C.UTF-8",
+                "GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+                "PYTHON_VERSION=3.12.15",
+                "PYTHON_SHA256=c2c4321961fab0fb999d66e0cecf521c2ab3994c7992873ea99e306c1094fd5a",
+                "PYTHONUNBUFFERED=1",
+                "PYTHONDONTWRITEBYTECODE=1",
+                "MIMBAR_DATA=/data",
+                "MIMBAR_SOURCE=/app",
+                "MIMBAR_VALIDATOR=disabled",
+                "MIMBAR_ALLOW_DEPLOY=0"
+            ],
+            "Cmd": [
+                "python",
+                "server.py",
+                "--host",
+                "0.0.0.0",
+                "--port",
+                "8989"
+            ],
+            "Image": "deploy-stack-arouterserver-dashboard",
+            "Volumes": null,
+            "WorkingDir": "/app/dashboard",
+            "Entrypoint": null,
+            "OnBuild": null,
+            "Labels": {
+                "com.docker.compose.config-hash": "2414550592ff80c6ff02979b22f70f5f0e7f561b1f697667ec895062454d7685",
+                "com.docker.compose.container-number": "1",
+                "com.docker.compose.depends_on": "",
+                "com.docker.compose.image": "sha256:d94f2df7cf059313fae648831482aa48b5137f1736f0c0b550760dd34c75f7ca",
+                "com.docker.compose.oneoff": "False",
+                "com.docker.compose.project": "deploy-stack",
+                "com.docker.compose.project.config_files": "/opt/ixp-mimbar-jumuah/deploy-stack/docker-compose.yml",
+                "com.docker.compose.project.working_dir": "/opt/ixp-mimbar-jumuah/deploy-stack",
+                "com.docker.compose.replace": "e9968717f293c88f37e95a24f9555f985e376fe99dc4e0c998926447874b16bb",
+                "com.docker.compose.service": "arouterserver-dashboard",
+                "com.docker.compose.version": "2.26.1"
+            }
+        },
+        "NetworkSettings": {
+            "Bridge": "",
+            "SandboxID": "c876a764912b57a3e535fcb51c13ad96b2a4a7aa34f88637bd1be86c5aae578c",
+            "SandboxKey": "/var/run/docker/netns/c876a764912b",
+            "Ports": {
+                "8989/tcp": [
+                    {
+                        "HostIp": "0.0.0.0",
+                        "HostPort": "8989"
+                    },
+                    {
+                        "HostIp": "::",
+                        "HostPort": "8989"
+                    }
+                ]
+            },
+            "HairpinMode": false,
+            "LinkLocalIPv6Address": "",
+            "LinkLocalIPv6PrefixLen": 0,
+            "SecondaryIPAddresses": null,
+            "SecondaryIPv6Addresses": null,
+            "EndpointID": "",
+            "Gateway": "",
+            "GlobalIPv6Address": "",
+            "GlobalIPv6PrefixLen": 0,
+            "IPAddress": "",
+            "IPPrefixLen": 0,
+            "IPv6Gateway": "",
+            "MacAddress": "",
+            "Networks": {
+                "deploy-stack_mimbar-net": {
+                    "IPAMConfig": null,
+                    "Links": null,
+                    "Aliases": [
+                        "arouterserver-dashboard",
+                        "arouterserver-dashboard"
+                    ],
+                    "MacAddress": "02:42:ac:13:00:03",
+                    "NetworkID": "9332bdb731453760cec4572d34c7d977bc2a219e8bf9c3b9ffde8f89d6113563",
+                    "EndpointID": "79400f0691f38eb6ecd462654aff55fb500ca1c839ad8c1205b0872087b41e98",
+                    "Gateway": "172.19.0.1",
+                    "IPAddress": "172.19.0.3",
+                    "IPPrefixLen": 16,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DriverOpts": null,
+                    "DNSNames": [
+                        "arouterserver-dashboard",
+                        "3c3439e9b969"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "Id": "6855876fa6c12e700e8960181d44df6d075d18f65010a103485fcfc3ff0d9c93",
+        "Created": "2026-09-21T11:43:10.510282733Z",
+        "Path": "/usr/bin/supervisord",
+        "Args": [
+            "-c",
+            "/etc/supervisord.conf"
+        ],
+        "State": {
+            "Status": "running",
+            "Running": true,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 1708,
+            "ExitCode": 0,
+            "Error": "",
+            "StartedAt": "2026-10-02T12:00:06.432335561Z",
+            "FinishedAt": "2026-10-02T12:00:01.965614437Z"
+        },
+        "Image": "sha256:57f3ca9131e1537bd99963d9fa0fcdcbcd53a68b95d31e81cde4810174a636a3",
+        "ResolvConfPath": "/var/lib/docker/containers/6855876fa6c12e700e8960181d44df6d075d18f65010a103485fcfc3ff0d9c93/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/6855876fa6c12e700e8960181d44df6d075d18f65010a103485fcfc3ff0d9c93/hostname",
+        "HostsPath": "/var/lib/docker/containers/6855876fa6c12e700e8960181d44df6d075d18f65010a103485fcfc3ff0d9c93/hosts",
+        "LogPath": "/var/lib/docker/containers/6855876fa6c12e700e8960181d44df6d075d18f65010a103485fcfc3ff0d9c93/6855876fa6c12e700e8960181d44df6d075d18f65010a103485fcfc3ff0d9c93-json.log",
+        "Name": "/rs-dev",
+        "RestartCount": 0,
+        "Driver": "overlay2",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "docker-default",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": [
+                "/opt/arouterserver/rs-dev/bird:/etc/bird:rw",
+                "/opt/arouterserver/rs-dev/state:/var/lib/mimbar:rw",
+                "/opt/arouterserver/rs-dev/ssh/authorized_keys:/home/mimbar/.ssh/authorized_keys:ro",
+                "/opt/arouterserver/rs-dev/sshd/ssh_host_ecdsa_key:/etc/ssh/ssh_host_ecdsa_key:ro",
+                "/opt/arouterserver/rs-dev/sshd/ssh_host_ecdsa_key.pub:/etc/ssh/ssh_host_ecdsa_key.pub:ro",
+                "/opt/arouterserver/rs-dev/sshd/ssh_host_ed25519_key.pub:/etc/ssh/ssh_host_ed25519_key.pub:ro",
+                "/opt/arouterserver/rs-dev/sshd/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub:ro",
+                "/opt/arouterserver/rs-dev/sshd/ssh_host_ed25519_key:/etc/ssh/ssh_host_ed25519_key:ro",
+                "/opt/arouterserver/rs-dev/sshd/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key:ro"
+            ],
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "json-file",
+                "Config": {}
+            },
+            "NetworkMode": "deploy-stack_mimbar-net",
+            "PortBindings": {},
+            "RestartPolicy": {
+                "Name": "unless-stopped",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": null,
+            "CgroupnsMode": "private",
+            "Dns": [],
+            "DnsOptions": [],
+            "DnsSearch": [],
+            "ExtraHosts": [],
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": false,
+            "SecurityOpt": null,
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 67108864,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 0,
+            "NanoCpus": 0,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": null,
+            "BlkioDeviceReadBps": null,
+            "BlkioDeviceWriteBps": null,
+            "BlkioDeviceReadIOps": null,
+            "BlkioDeviceWriteIOps": null,
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": null,
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "MemoryReservation": 0,
+            "MemorySwap": 0,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": null,
+            "Ulimits": null,
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "MaskedPaths": [
+                "/proc/asound",
+                "/proc/acpi",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/sys/firmware",
+                "/sys/devices/virtual/powercap"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "GraphDriver": {
+            "Data": {
+                "LowerDir": "/var/lib/docker/overlay2/cc5bb5834c195b39ebb0dc646844fff751eb76694d3f890dcfdb9d1643171d16-init/diff:/var/lib/docker/overlay2/7vm6qy3blbgk72b2e2lfsxzhz/diff:/var/lib/docker/overlay2/kw0yi4cibi3bkja4todel3xoi/diff:/var/lib/docker/overlay2/m8egc5eicl79ld8sfkbsi1x52/diff:/var/lib/docker/overlay2/z2ecov7qjmruqmottzyec315f/diff:/var/lib/docker/overlay2/0v5zyew13ayq1iq0vecnu8fmo/diff:/var/lib/docker/overlay2/kfxn5ug51n4pdpmt7l7uhag2n/diff:/var/lib/docker/overlay2/f7v8nrnm3rjtfjstn7a9znnnf/diff:/var/lib/docker/overlay2/s8wzms0fjiu02ctgl1m2g0ja3/diff:/var/lib/docker/overlay2/jmgaa0j93jbv4i8x812h45kan/diff:/var/lib/docker/overlay2/91c856d1668fbf204c926008ed05b48cb2f3ea3860981db8b680de38996ccbb6/diff",
+                "MergedDir": "/var/lib/docker/overlay2/cc5bb5834c195b39ebb0dc646844fff751eb76694d3f890dcfdb9d1643171d16/merged",
+                "UpperDir": "/var/lib/docker/overlay2/cc5bb5834c195b39ebb0dc646844fff751eb76694d3f890dcfdb9d1643171d16/diff",
+                "WorkDir": "/var/lib/docker/overlay2/cc5bb5834c195b39ebb0dc646844fff751eb76694d3f890dcfdb9d1643171d16/work"
+            },
+            "Name": "overlay2"
+        },
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/rs-dev/bird",
+                "Destination": "/etc/bird",
+                "Mode": "rw",
+                "RW": true,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/rs-dev/sshd/ssh_host_rsa_key.pub",
+                "Destination": "/etc/ssh/ssh_host_rsa_key.pub",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/rs-dev/ssh/authorized_keys",
+                "Destination": "/home/mimbar/.ssh/authorized_keys",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/rs-dev/state",
+                "Destination": "/var/lib/mimbar",
+                "Mode": "rw",
+                "RW": true,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/rs-dev/sshd/ssh_host_ecdsa_key",
+                "Destination": "/etc/ssh/ssh_host_ecdsa_key",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/rs-dev/sshd/ssh_host_ecdsa_key.pub",
+                "Destination": "/etc/ssh/ssh_host_ecdsa_key.pub",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/rs-dev/sshd/ssh_host_ed25519_key",
+                "Destination": "/etc/ssh/ssh_host_ed25519_key",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/rs-dev/sshd/ssh_host_ed25519_key.pub",
+                "Destination": "/etc/ssh/ssh_host_ed25519_key.pub",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/rs-dev/sshd/ssh_host_rsa_key",
+                "Destination": "/etc/ssh/ssh_host_rsa_key",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            }
+        ],
+        "Config": {
+            "Hostname": "6855876fa6c1",
+            "Domainname": "",
+            "User": "root",
+            "AttachStdin": false,
+            "AttachStdout": true,
+            "AttachStderr": true,
+            "ExposedPorts": {
+                "22/tcp": {},
+                "29186/tcp": {},
+                "29999/tcp": {}
+            },
+            "Tty": false,
+            "OpenStdin": false,
+            "StdinOnce": false,
+            "Env": [
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "TZ=Asia/Jakarta"
+            ],
+            "Cmd": null,
+            "Image": "mimbar-rs-dev:latest",
+            "Volumes": null,
+            "WorkingDir": "",
+            "Entrypoint": [
+                "/usr/bin/supervisord",
+                "-c",
+                "/etc/supervisord.conf"
+            ],
+            "OnBuild": null,
+            "Labels": {
+                "com.docker.compose.config-hash": "b304764fa032a6c67c17048077c2e4a193d5fa0304a14204a801ffedddcbc79c",
+                "com.docker.compose.container-number": "1",
+                "com.docker.compose.depends_on": "",
+                "com.docker.compose.image": "sha256:57f3ca9131e1537bd99963d9fa0fcdcbcd53a68b95d31e81cde4810174a636a3",
+                "com.docker.compose.oneoff": "False",
+                "com.docker.compose.project": "deploy-stack",
+                "com.docker.compose.project.config_files": "/opt/ixp-mimbar-jumuah/deploy-stack/docker-compose.yml",
+                "com.docker.compose.project.working_dir": "/opt/ixp-mimbar-jumuah/deploy-stack",
+                "com.docker.compose.replace": "13d0c9451c849b04d0269b179a6d2cecf6ecb1432252cc6e575b94e49a666c6c",
+                "com.docker.compose.service": "rs-dev",
+                "com.docker.compose.version": "2.26.1"
+            }
+        },
+        "NetworkSettings": {
+            "Bridge": "",
+            "SandboxID": "967b799504d1038c6ebc2ce9fa540f816a5f2eaa13d19b0ddb182fee990c4abf",
+            "SandboxKey": "/var/run/docker/netns/967b799504d1",
+            "Ports": {
+                "22/tcp": null,
+                "29186/tcp": null,
+                "29999/tcp": null
+            },
+            "HairpinMode": false,
+            "LinkLocalIPv6Address": "",
+            "LinkLocalIPv6PrefixLen": 0,
+            "SecondaryIPAddresses": null,
+            "SecondaryIPv6Addresses": null,
+            "EndpointID": "",
+            "Gateway": "",
+            "GlobalIPv6Address": "",
+            "GlobalIPv6PrefixLen": 0,
+            "IPAddress": "",
+            "IPPrefixLen": 0,
+            "IPv6Gateway": "",
+            "MacAddress": "",
+            "Networks": {
+                "deploy-stack_mimbar-net": {
+                    "IPAMConfig": null,
+                    "Links": null,
+                    "Aliases": [
+                        "rs-dev",
+                        "rs-dev"
+                    ],
+                    "MacAddress": "02:42:ac:13:00:07",
+                    "NetworkID": "9332bdb731453760cec4572d34c7d977bc2a219e8bf9c3b9ffde8f89d6113563",
+                    "EndpointID": "5613b2949c97c689e702be28c10246aad591dbe7edd8cbdf810acc99eca83a0f",
+                    "Gateway": "172.19.0.1",
+                    "IPAddress": "172.19.0.7",
+                    "IPPrefixLen": 16,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DriverOpts": null,
+                    "DNSNames": [
+                        "rs-dev",
+                        "6855876fa6c1"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "Id": "79ae47cb94afe17bf832273bd90adfdcf17d91230e9c041f306453cd8f91ea80",
+        "Created": "2026-09-17T14:47:09.866229212Z",
+        "Path": "/docker-entrypoint.sh",
+        "Args": [
+            "nginx",
+            "-g",
+            "daemon off;"
+        ],
+        "State": {
+            "Status": "running",
+            "Running": true,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 1790988,
+            "ExitCode": 0,
+            "Error": "",
+            "StartedAt": "2026-10-08T11:22:26.679199337Z",
+            "FinishedAt": "2026-10-08T11:22:25.643578751Z"
+        },
+        "Image": "sha256:311761cac6bbc23041f3f4302699b0b5d0614e0a4d28b70def415e7bf16050c1",
+        "ResolvConfPath": "/var/lib/docker/containers/79ae47cb94afe17bf832273bd90adfdcf17d91230e9c041f306453cd8f91ea80/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/79ae47cb94afe17bf832273bd90adfdcf17d91230e9c041f306453cd8f91ea80/hostname",
+        "HostsPath": "/var/lib/docker/containers/79ae47cb94afe17bf832273bd90adfdcf17d91230e9c041f306453cd8f91ea80/hosts",
+        "LogPath": "/var/lib/docker/containers/79ae47cb94afe17bf832273bd90adfdcf17d91230e9c041f306453cd8f91ea80/79ae47cb94afe17bf832273bd90adfdcf17d91230e9c041f306453cd8f91ea80-json.log",
+        "Name": "/stats-viewer",
+        "RestartCount": 0,
+        "Driver": "overlay2",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "docker-default",
+        "ExecIDs": [
+            "e1b3533cf21f6801265a4da2dba18e7eabde4ec8857b1f2053c0eb4c910aef55",
+            "7c5ab05d54ff588fff5397e11cda305a17b3447aed920b218592af8bf6f91790"
+        ],
+        "HostConfig": {
+            "Binds": [
+                "/opt/arouterserver/stats-viewer/index.html:/usr/share/nginx/html/index.html:ro",
+                "/opt/arouterserver/stats-viewer/nginx.conf:/etc/nginx/conf.d/default.conf:ro"
+            ],
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "json-file",
+                "Config": {}
+            },
+            "NetworkMode": "deploy-stack_mimbar-net",
+            "PortBindings": {
+                "80/tcp": [
+                    {
+                        "HostIp": "",
+                        "HostPort": "8991"
+                    }
+                ]
+            },
+            "RestartPolicy": {
+                "Name": "unless-stopped",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": null,
+            "CgroupnsMode": "private",
+            "Dns": [],
+            "DnsOptions": [],
+            "DnsSearch": [],
+            "ExtraHosts": [],
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": false,
+            "SecurityOpt": null,
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 67108864,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 0,
+            "NanoCpus": 0,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": null,
+            "BlkioDeviceReadBps": null,
+            "BlkioDeviceWriteBps": null,
+            "BlkioDeviceReadIOps": null,
+            "BlkioDeviceWriteIOps": null,
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": null,
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "MemoryReservation": 0,
+            "MemorySwap": 0,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": null,
+            "Ulimits": null,
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "MaskedPaths": [
+                "/proc/asound",
+                "/proc/acpi",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/sys/firmware",
+                "/sys/devices/virtual/powercap"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "GraphDriver": {
+            "Data": {
+                "LowerDir": "/var/lib/docker/overlay2/58c5de89e4cc55fb5e170d8bd344e8c45b8d03e0ff97c22cd85033b199b63a8c-init/diff:/var/lib/docker/overlay2/d0d0b4df7803a78b5bfbf1a2e3d02823d5db9d13ee355b29a63e44c6aa5923d9/diff:/var/lib/docker/overlay2/4865cd35e35ec5d298ca633bfe0042751cb9148547a6149eda2987e6d3d58e3b/diff:/var/lib/docker/overlay2/ecfab375366a63220b00c8cdbddf1351e0c744a63fcea9b9f486115c03445b90/diff:/var/lib/docker/overlay2/f4cf793876181600e5824957976e32602d79483c62e4cb3a0972d99bb9857f3a/diff:/var/lib/docker/overlay2/b4973afecc2811da32e5d41e7e4bc84eb4311ebdb1a759a61a2329c8ce9315fd/diff:/var/lib/docker/overlay2/d43fd927d18f944633abe19e9fa11c96ebb233d80c481db8623a9e2600cd5e59/diff:/var/lib/docker/overlay2/139a681e5d4aee6e10236657d30e80010d22dce330411852c90ba3f585afef3a/diff:/var/lib/docker/overlay2/dd6d71346d4e2973986b4f4aa1fb0b79058ed5e57062475d1684b756862b15d3/diff",
+                "MergedDir": "/var/lib/docker/overlay2/58c5de89e4cc55fb5e170d8bd344e8c45b8d03e0ff97c22cd85033b199b63a8c/merged",
+                "UpperDir": "/var/lib/docker/overlay2/58c5de89e4cc55fb5e170d8bd344e8c45b8d03e0ff97c22cd85033b199b63a8c/diff",
+                "WorkDir": "/var/lib/docker/overlay2/58c5de89e4cc55fb5e170d8bd344e8c45b8d03e0ff97c22cd85033b199b63a8c/work"
+            },
+            "Name": "overlay2"
+        },
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/stats-viewer/nginx.conf",
+                "Destination": "/etc/nginx/conf.d/default.conf",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/stats-viewer/index.html",
+                "Destination": "/usr/share/nginx/html/index.html",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            }
+        ],
+        "Config": {
+            "Hostname": "79ae47cb94af",
+            "Domainname": "",
+            "User": "",
+            "AttachStdin": false,
+            "AttachStdout": true,
+            "AttachStderr": true,
+            "ExposedPorts": {
+                "80/tcp": {}
+            },
+            "Tty": false,
+            "OpenStdin": false,
+            "StdinOnce": false,
+            "Env": [
+                "TZ=Asia/Jakarta",
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "NGINX_VERSION=1.31.6",
+                "PKG_RELEASE=1",
+                "DYNPKG_RELEASE=1",
+                "NJS_VERSION=1.0.1",
+                "NJS_RELEASE=1",
+                "ACME_VERSION=0.4.1"
+            ],
+            "Cmd": [
+                "nginx",
+                "-g",
+                "daemon off;"
+            ],
+            "Image": "nginx:alpine",
+            "Volumes": null,
+            "WorkingDir": "/",
+            "Entrypoint": [
+                "/docker-entrypoint.sh"
+            ],
+            "OnBuild": null,
+            "Labels": {
+                "com.docker.compose.config-hash": "d75060161c42aef38ede68df2b5be6b269b5d815f5976a2723d92457c94ec239",
+                "com.docker.compose.container-number": "1",
+                "com.docker.compose.depends_on": "",
+                "com.docker.compose.image": "sha256:311761cac6bbc23041f3f4302699b0b5d0614e0a4d28b70def415e7bf16050c1",
+                "com.docker.compose.oneoff": "False",
+                "com.docker.compose.project": "deploy-stack",
+                "com.docker.compose.project.config_files": "/opt/ixp-mimbar-jumuah/deploy-stack/docker-compose.yml",
+                "com.docker.compose.project.working_dir": "/opt/ixp-mimbar-jumuah/deploy-stack",
+                "com.docker.compose.service": "stats-viewer",
+                "com.docker.compose.version": "2.26.1",
+                "maintainer": "NGINX Docker Maintainers <docker-maint@nginx.com>"
+            },
+            "StopSignal": "SIGQUIT"
+        },
+        "NetworkSettings": {
+            "Bridge": "",
+            "SandboxID": "9063867138cdf67a62f555184927a62d9498bb90b27c7776bbce53c7e0115d58",
+            "SandboxKey": "/var/run/docker/netns/9063867138cd",
+            "Ports": {
+                "80/tcp": [
+                    {
+                        "HostIp": "0.0.0.0",
+                        "HostPort": "8991"
+                    },
+                    {
+                        "HostIp": "::",
+                        "HostPort": "8991"
+                    }
+                ]
+            },
+            "HairpinMode": false,
+            "LinkLocalIPv6Address": "",
+            "LinkLocalIPv6PrefixLen": 0,
+            "SecondaryIPAddresses": null,
+            "SecondaryIPv6Addresses": null,
+            "EndpointID": "",
+            "Gateway": "",
+            "GlobalIPv6Address": "",
+            "GlobalIPv6PrefixLen": 0,
+            "IPAddress": "",
+            "IPPrefixLen": 0,
+            "IPv6Gateway": "",
+            "MacAddress": "",
+            "Networks": {
+                "deploy-stack_mimbar-net": {
+                    "IPAMConfig": null,
+                    "Links": null,
+                    "Aliases": [
+                        "stats-viewer",
+                        "stats-viewer"
+                    ],
+                    "MacAddress": "02:42:ac:13:00:02",
+                    "NetworkID": "9332bdb731453760cec4572d34c7d977bc2a219e8bf9c3b9ffde8f89d6113563",
+                    "EndpointID": "ee72b7408a0881b261174e58f7d3f72c575c766fc7fb39a5727f809bb5bb97c5",
+                    "Gateway": "172.19.0.1",
+                    "IPAddress": "172.19.0.2",
+                    "IPPrefixLen": 16,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DriverOpts": null,
+                    "DNSNames": [
+                        "stats-viewer",
+                        "79ae47cb94af"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "Id": "c46935a5112a4ee4b0e59a610696008e4705732018776af98860207ab9310257",
+        "Created": "2026-09-17T09:25:18.553447642Z",
+        "Path": "/usr/bin/alice-lg",
+        "Args": [],
+        "State": {
+            "Status": "running",
+            "Running": true,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 1725,
+            "ExitCode": 0,
+            "Error": "",
+            "StartedAt": "2026-10-02T12:00:06.369390578Z",
+            "FinishedAt": "2026-10-02T12:00:01.965446976Z"
+        },
+        "Image": "sha256:9c858b7f0000a482089a2617aa834c9f924852ea34c1bc032528be917a8c67ef",
+        "ResolvConfPath": "/var/lib/docker/containers/c46935a5112a4ee4b0e59a610696008e4705732018776af98860207ab9310257/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/c46935a5112a4ee4b0e59a610696008e4705732018776af98860207ab9310257/hostname",
+        "HostsPath": "/var/lib/docker/containers/c46935a5112a4ee4b0e59a610696008e4705732018776af98860207ab9310257/hosts",
+        "LogPath": "/var/lib/docker/containers/c46935a5112a4ee4b0e59a610696008e4705732018776af98860207ab9310257/c46935a5112a4ee4b0e59a610696008e4705732018776af98860207ab9310257-json.log",
+        "Name": "/alice-lg",
+        "RestartCount": 0,
+        "Driver": "overlay2",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "docker-default",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": [
+                "/opt/arouterserver/alice-lg/alice.conf:/etc/alice-lg/alice.conf:ro",
+                "/opt/arouterserver/alice-lg/theme:/theme:ro"
+            ],
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "json-file",
+                "Config": {}
+            },
+            "NetworkMode": "mimbar-stack_mimbar-net",
+            "PortBindings": {
+                "8990/tcp": [
+                    {
+                        "HostIp": "",
+                        "HostPort": "8990"
+                    }
+                ]
+            },
+            "RestartPolicy": {
+                "Name": "unless-stopped",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": null,
+            "CgroupnsMode": "private",
+            "Dns": [],
+            "DnsOptions": [],
+            "DnsSearch": [],
+            "ExtraHosts": [],
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": false,
+            "SecurityOpt": null,
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 67108864,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 0,
+            "NanoCpus": 0,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": null,
+            "BlkioDeviceReadBps": null,
+            "BlkioDeviceWriteBps": null,
+            "BlkioDeviceReadIOps": null,
+            "BlkioDeviceWriteIOps": null,
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": null,
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "MemoryReservation": 0,
+            "MemorySwap": 0,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": null,
+            "Ulimits": null,
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "MaskedPaths": [
+                "/proc/asound",
+                "/proc/acpi",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/sys/firmware",
+                "/sys/devices/virtual/powercap"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "GraphDriver": {
+            "Data": {
+                "LowerDir": "/var/lib/docker/overlay2/d5361c7d25bfa5d05c3da9493a75e9c3b718baeb10cebe8d940f0e4bf2900494-init/diff:/var/lib/docker/overlay2/204019db9c53f013ef3d00a947ffd004ec18e57072637827d38c8dc0d1d85436/diff:/var/lib/docker/overlay2/e07ce45c92fdedecfd809e40200cc5d309072a3253eccfbfa1df1e9af5b58519/diff:/var/lib/docker/overlay2/0b39d77fd6027fdbb755bc494972cbbf943c1c078c8f81173b58c244709116e4/diff:/var/lib/docker/overlay2/8f33f0d23035dd34c1fcbb9e89062936a63f9aec8972edae7078df18fc465c30/diff",
+                "MergedDir": "/var/lib/docker/overlay2/d5361c7d25bfa5d05c3da9493a75e9c3b718baeb10cebe8d940f0e4bf2900494/merged",
+                "UpperDir": "/var/lib/docker/overlay2/d5361c7d25bfa5d05c3da9493a75e9c3b718baeb10cebe8d940f0e4bf2900494/diff",
+                "WorkDir": "/var/lib/docker/overlay2/d5361c7d25bfa5d05c3da9493a75e9c3b718baeb10cebe8d940f0e4bf2900494/work"
+            },
+            "Name": "overlay2"
+        },
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/alice-lg/alice.conf",
+                "Destination": "/etc/alice-lg/alice.conf",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/alice-lg/theme",
+                "Destination": "/theme",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            }
+        ],
+        "Config": {
+            "Hostname": "c46935a5112a",
+            "Domainname": "",
+            "User": "",
+            "AttachStdin": false,
+            "AttachStdout": true,
+            "AttachStderr": true,
+            "ExposedPorts": {
+                "7340/tcp": {},
+                "8990/tcp": {}
+            },
+            "Tty": false,
+            "OpenStdin": false,
+            "StdinOnce": false,
+            "Env": [
+                "TZ=Asia/Jakarta",
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            ],
+            "Cmd": [
+                "/usr/bin/alice-lg"
+            ],
+            "Image": "ghcr.io/alice-lg/alice-lg:6.1.0",
+            "Volumes": null,
+            "WorkingDir": "",
+            "Entrypoint": null,
+            "OnBuild": null,
+            "Labels": {
+                "com.docker.compose.config-hash": "5c537034b694d86b6abcd9a4870a9f704deddccd2e220875d07cedd8efc72501",
+                "com.docker.compose.container-number": "1",
+                "com.docker.compose.depends_on": "",
+                "com.docker.compose.image": "sha256:9c858b7f0000a482089a2617aa834c9f924852ea34c1bc032528be917a8c67ef",
+                "com.docker.compose.oneoff": "False",
+                "com.docker.compose.project": "mimbar-stack",
+                "com.docker.compose.project.config_files": "/opt/ixp-mimbar-jumuah/deploy-stack/docker-compose.yml",
+                "com.docker.compose.project.working_dir": "/opt/ixp-mimbar-jumuah/deploy-stack",
+                "com.docker.compose.service": "alice-lg",
+                "com.docker.compose.version": "2.26.1",
+                "org.opencontainers.image.created": "2024-02-12T16:57:53.485Z",
+                "org.opencontainers.image.description": "Alice - Through the Looking Glass https://lg.de-cix.net https://lg.ecix.net",
+                "org.opencontainers.image.licenses": "BSD-3-Clause",
+                "org.opencontainers.image.revision": "8ce5bcd22e6870ecf8a20ee5102aa86dd2675b2a",
+                "org.opencontainers.image.source": "https://github.com/alice-lg/alice-lg",
+                "org.opencontainers.image.title": "alice-lg",
+                "org.opencontainers.image.url": "https://github.com/alice-lg/alice-lg",
+                "org.opencontainers.image.version": "6.1.0"
+            }
+        },
+        "NetworkSettings": {
+            "Bridge": "",
+            "SandboxID": "00893b5ef86b2cab680e67e38e441da53ff798bbd0e02aa1278045b64de2a41f",
+            "SandboxKey": "/var/run/docker/netns/00893b5ef86b",
+            "Ports": {
+                "7340/tcp": null,
+                "8990/tcp": [
+                    {
+                        "HostIp": "0.0.0.0",
+                        "HostPort": "8990"
+                    },
+                    {
+                        "HostIp": "::",
+                        "HostPort": "8990"
+                    }
+                ]
+            },
+            "HairpinMode": false,
+            "LinkLocalIPv6Address": "",
+            "LinkLocalIPv6PrefixLen": 0,
+            "SecondaryIPAddresses": null,
+            "SecondaryIPv6Addresses": null,
+            "EndpointID": "",
+            "Gateway": "",
+            "GlobalIPv6Address": "",
+            "GlobalIPv6PrefixLen": 0,
+            "IPAddress": "",
+            "IPPrefixLen": 0,
+            "IPv6Gateway": "",
+            "MacAddress": "",
+            "Networks": {
+                "deploy-stack_mimbar-net": {
+                    "IPAMConfig": {},
+                    "Links": null,
+                    "Aliases": [],
+                    "MacAddress": "02:42:ac:13:00:06",
+                    "NetworkID": "9332bdb731453760cec4572d34c7d977bc2a219e8bf9c3b9ffde8f89d6113563",
+                    "EndpointID": "299b96445fef3d548038111d946cb7258bcfff00b08e1137c85c3daccd70e05f",
+                    "Gateway": "172.19.0.1",
+                    "IPAddress": "172.19.0.6",
+                    "IPPrefixLen": 16,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DriverOpts": {},
+                    "DNSNames": [
+                        "alice-lg",
+                        "c46935a5112a"
+                    ]
+                }
+            }
+        }
+    },
+    {
+        "Id": "cdfc676d718795d25ea56de663aab48490c82f3d98bf393aca6a5fa35eb8dd99",
+        "Created": "2026-09-17T09:25:18.552169257Z",
+        "Path": "python",
+        "Args": [
+            "-m",
+            "app.server"
+        ],
+        "State": {
+            "Status": "running",
+            "Running": true,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 1746,
+            "ExitCode": 0,
+            "Error": "",
+            "StartedAt": "2026-10-02T12:00:06.430077541Z",
+            "FinishedAt": "2026-10-02T12:00:01.969419131Z"
+        },
+        "Image": "sha256:106d008fe820962abf39cbd68d07d324d20c751420a5f5e7a2437cc7335701ed",
+        "ResolvConfPath": "/var/lib/docker/containers/cdfc676d718795d25ea56de663aab48490c82f3d98bf393aca6a5fa35eb8dd99/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/cdfc676d718795d25ea56de663aab48490c82f3d98bf393aca6a5fa35eb8dd99/hostname",
+        "HostsPath": "/var/lib/docker/containers/cdfc676d718795d25ea56de663aab48490c82f3d98bf393aca6a5fa35eb8dd99/hosts",
+        "LogPath": "/var/lib/docker/containers/cdfc676d718795d25ea56de663aab48490c82f3d98bf393aca6a5fa35eb8dd99/cdfc676d718795d25ea56de663aab48490c82f3d98bf393aca6a5fa35eb8dd99-json.log",
+        "Name": "/syslog-analyzer",
+        "RestartCount": 0,
+        "Driver": "overlay2",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "docker-default",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": [
+                "/opt/arouterserver/syslog-analyzer/data:/app/data:rw"
+            ],
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "json-file",
+                "Config": {}
+            },
+            "NetworkMode": "mimbar-stack_mimbar-net",
+            "PortBindings": {
+                "514/tcp": [
+                    {
+                        "HostIp": "",
+                        "HostPort": "514"
+                    }
+                ],
+                "514/udp": [
+                    {
+                        "HostIp": "",
+                        "HostPort": "514"
+                    }
+                ],
+                "5514/tcp": [
+                    {
+                        "HostIp": "",
+                        "HostPort": "5514"
+                    }
+                ]
+            },
+            "RestartPolicy": {
+                "Name": "unless-stopped",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": null,
+            "CgroupnsMode": "private",
+            "Dns": [],
+            "DnsOptions": [],
+            "DnsSearch": [],
+            "ExtraHosts": [],
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": false,
+            "SecurityOpt": null,
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 67108864,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 0,
+            "NanoCpus": 0,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": null,
+            "BlkioDeviceReadBps": null,
+            "BlkioDeviceWriteBps": null,
+            "BlkioDeviceReadIOps": null,
+            "BlkioDeviceWriteIOps": null,
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": null,
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "MemoryReservation": 0,
+            "MemorySwap": 0,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": null,
+            "Ulimits": null,
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "MaskedPaths": [
+                "/proc/asound",
+                "/proc/acpi",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/sys/firmware",
+                "/sys/devices/virtual/powercap"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "GraphDriver": {
+            "Data": {
+                "LowerDir": "/var/lib/docker/overlay2/6c47d277a0afb682429f60df33251f6bfac818cbd5ff207a92bc5e0ad74f88c2-init/diff:/var/lib/docker/overlay2/7bd2ce3zdgc1f17tuoowu4pk6/diff:/var/lib/docker/overlay2/ma7ixb0axlzdmzqcrk7459dis/diff:/var/lib/docker/overlay2/n3di32yokjiwasbb2e3j5yeuw/diff:/var/lib/docker/overlay2/qlgvtb9c0pfxnm5c8c01dqo0d/diff:/var/lib/docker/overlay2/09d000c759b18e7360fa96986466a30f06a2bc3ee42e717f08676f982bd722da/diff:/var/lib/docker/overlay2/78934252807b42e47c885b2e1fbc6bd2e9c7982b80c86dfc76b43896b59271f8/diff:/var/lib/docker/overlay2/0ec9a2851d7e34157a6933674fe04754fb4fef5d1cf572053db25f045d5c0551/diff:/var/lib/docker/overlay2/a6aaae623ba8b8a380656607b0be3b0a0ab9d6392612a83bd7c6e088ccfa99c1/diff",
+                "MergedDir": "/var/lib/docker/overlay2/6c47d277a0afb682429f60df33251f6bfac818cbd5ff207a92bc5e0ad74f88c2/merged",
+                "UpperDir": "/var/lib/docker/overlay2/6c47d277a0afb682429f60df33251f6bfac818cbd5ff207a92bc5e0ad74f88c2/diff",
+                "WorkDir": "/var/lib/docker/overlay2/6c47d277a0afb682429f60df33251f6bfac818cbd5ff207a92bc5e0ad74f88c2/work"
+            },
+            "Name": "overlay2"
+        },
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "/opt/arouterserver/syslog-analyzer/data",
+                "Destination": "/app/data",
+                "Mode": "rw",
+                "RW": true,
+                "Propagation": "rprivate"
+            }
+        ],
+        "Config": {
+            "Hostname": "cdfc676d7187",
+            "Domainname": "",
+            "User": "10000:10000",
+            "AttachStdin": false,
+            "AttachStdout": true,
+            "AttachStderr": true,
+            "ExposedPorts": {
+                "1514/tcp": {},
+                "1514/udp": {},
+                "514/tcp": {},
+                "514/udp": {},
+                "5514/tcp": {}
+            },
+            "Tty": false,
+            "OpenStdin": false,
+            "StdinOnce": false,
+            "Env": [
+                "SYSLOG_TCP_PORT=514",
+                "SYSLOG_API_PORT=5514",
+                "SYSLOG_DB_PATH=/app/data/syslog.db",
+                "SYSLOG_ANALYZER_TOKEN=NlOce3DrbuqnRnp0b7040Ls-7-8iSvV-QqcZ0cx5ztRsq96vtAMRW0KgTpxUfZCl",
+                "TZ=Asia/Jakarta",
+                "SYSLOG_BIND_HOST=0.0.0.0",
+                "SYSLOG_UDP_PORT=514",
+                "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "LANG=C.UTF-8",
+                "GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+                "PYTHON_VERSION=3.12.14",
+                "PYTHON_SHA256=5c8462af5790baf43a321a1559dbe0db06d1be4300fb85fb53c40060668e548a",
+                "PYTHONUNBUFFERED=1",
+                "PYTHONDONTWRITEBYTECODE=1",
+                "DATA_DIR=/data",
+                "API_PORT=5514"
+            ],
+            "Cmd": [
+                "python",
+                "-m",
+                "app.server"
+            ],
+            "Image": "mimbar-stack-syslog-analyzer",
+            "Volumes": null,
+            "WorkingDir": "/app",
+            "Entrypoint": null,
+            "OnBuild": null,
+            "Labels": {
+                "com.docker.compose.config-hash": "e746a24e04c1ab18d02bf3759aa7687dbbef60f9861d8d1bc21d3431290d7cdb",
+                "com.docker.compose.container-number": "1",
+                "com.docker.compose.depends_on": "",
+                "com.docker.compose.image": "sha256:106d008fe820962abf39cbd68d07d324d20c751420a5f5e7a2437cc7335701ed",
+                "com.docker.compose.oneoff": "False",
+                "com.docker.compose.project": "mimbar-stack",
+                "com.docker.compose.project.config_files": "/opt/ixp-mimbar-jumuah/deploy-stack/docker-compose.yml",
+                "com.docker.compose.project.working_dir": "/opt/ixp-mimbar-jumuah/deploy-stack",
+                "com.docker.compose.service": "syslog-analyzer",
+                "com.docker.compose.version": "2.26.1"
+            }
+        },
+        "NetworkSettings": {
+            "Bridge": "",
+            "SandboxID": "9ff90db16b1d4be18705fb339b61c14a1f91c78ed2d2c6e30e4a824d7cc9ee30",
+            "SandboxKey": "/var/run/docker/netns/9ff90db16b1d",
+            "Ports": {
+                "1514/tcp": null,
+                "1514/udp": null,
+                "514/tcp": [
+                    {
+                        "HostIp": "0.0.0.0",
+                        "HostPort": "514"
+                    },
+                    {
+                        "HostIp": "::",
+                        "HostPort": "514"
+                    }
+                ],
+                "514/udp": [
+                    {
+                        "HostIp": "0.0.0.0",
+                        "HostPort": "514"
+                    },
+                    {
+                        "HostIp": "::",
+                        "HostPort": "514"
+                    }
+                ],
+                "5514/tcp": [
+                    {
+                        "HostIp": "0.0.0.0",
+                        "HostPort": "5514"
+                    },
+                    {
+                        "HostIp": "::",
+                        "HostPort": "5514"
+                    }
+                ]
+            },
+            "HairpinMode": false,
+            "LinkLocalIPv6Address": "",
+            "LinkLocalIPv6PrefixLen": 0,
+            "SecondaryIPAddresses": null,
+            "SecondaryIPv6Addresses": null,
+            "EndpointID": "",
+            "Gateway": "",
+            "GlobalIPv6Address": "",
+            "GlobalIPv6PrefixLen": 0,
+            "IPAddress": "",
+            "IPPrefixLen": 0,
+            "IPv6Gateway": "",
+            "MacAddress": "",
+            "Networks": {
+                "deploy-stack_mimbar-net": {
+                    "IPAMConfig": {},
+                    "Links": null,
+                    "Aliases": [],
+                    "MacAddress": "02:42:ac:13:00:05",
+                    "NetworkID": "9332bdb731453760cec4572d34c7d977bc2a219e8bf9c3b9ffde8f89d6113563",
+                    "EndpointID": "6bce73dff96df31eb696be44bac462be0f23d65110f0d71d5de39f408ca90973",
+                    "Gateway": "172.19.0.1",
+                    "IPAddress": "172.19.0.5",
+                    "IPPrefixLen": 16,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DriverOpts": {},
+                    "DNSNames": [
+                        "syslog-analyzer",
+                        "cdfc676d7187"
+                    ]
+                }
+            }
+        }
+    }
+]
